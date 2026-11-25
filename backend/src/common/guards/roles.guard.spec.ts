@@ -34,11 +34,6 @@ describe('RolesGuard', () => {
     return { guard: new RolesGuard(reflector), reflector };
   }
 
-  it('should be defined', () => {
-    const { guard } = setupGuard();
-    expect(guard).toBeDefined();
-  });
-
   it('should allow if no roles required', () => {
     const { guard, reflector } = setupGuard();
     reflector.getAllAndOverride.mockReturnValue(undefined);
@@ -47,17 +42,20 @@ describe('RolesGuard', () => {
 
   it('should deny if role mismatch', () => {
     const { guard, reflector } = setupGuard();
-    reflector.getAllAndOverride.mockReturnValue([RolUsuario.ADMIN]);
+    reflector.getAllAndOverride.mockReturnValue([
+      RolUsuario.ADMIN,
+      RolUsuario.GERENTE,
+    ]);
     expect(
-      guard.canActivate(createMockContext({ rol: RolUsuario.CLIENTE })),
+      guard.canActivate(createMockContext({ rol: RolUsuario.CAPATAZ })),
     ).toBe(false);
   });
 
   it('should allow if role matches', () => {
     const { guard, reflector } = setupGuard();
-    reflector.getAllAndOverride.mockReturnValue([RolUsuario.ADMIN]);
+    reflector.getAllAndOverride.mockReturnValue([RolUsuario.GERENTE]);
     expect(
-      guard.canActivate(createMockContext({ rol: RolUsuario.ADMIN })),
+      guard.canActivate(createMockContext({ rol: RolUsuario.GERENTE })),
     ).toBe(true);
   });
 
