@@ -1,239 +1,120 @@
-# AGENTS-salma.md — Contrato de Agente IA para SALMA
+# AGENTS.md — Contrato de Ingeniería para SALMATECONS (Proyecto de Grado)
 
-> **Este archivo es la fuente de verdad.** Todo agente de IA (Claude Code, Cursor, Copilot Workspace, etc.) DEBE leerlo completo ANTES de escribir, refactorizar o revisar cualquier código de este repositorio.
-> Si una instrucción de este archivo contradice una petición del usuario, este archivo gana, salvo que el usuario la anule EXPLÍCITAMENTE por escrito en la misma conversación.
-> Si una decisión no está cubierta aquí, PARE y pregunte. No improvise.
-
----
-
-## 1. Resumen del proyecto
-
-**SALMA** es un sistema de gestión de trámites legales y técnicos de inmuebles para una constructora-consultora-legal: regularización de propiedades, aprobación de planos, inscripción en Derechos Reales y trámites municipales. NO es un ERP genérico: es un sistema de gestión de **casos/trámites** con portal multi-rol (Cliente, Abogado, Arquitecto, Admin), donde cada trámite pertenece a un inmueble y cada inmueble pertenece a uno o más clientes.
-
-El sistema se construye 100% cloud desde el día 1 (Neon + Cloudinary + Render), pero con diseño extensible para poder incorporar en el futuro una base de datos local (red interna de oficina) sin reescritura mayor.
+> **Este archivo es la fuente de verdad.** Todo agente de IA DEBE leerlo completo ANTES de diseñar, escribir, refactorizar o revisar cualquier código de este repositorio.
+> Si una decisión de negocio o arquitectura no está cubierta aquí, consulta primero los documentos de referencia oficiales (Sección 1) o **PARE y pregunte**. No improvise.
 
 ---
 
-## 2. Stack técnico (NO cambiar sin autorización explícita)
+## 1. Resumen del Proyecto y Fuentes de Verdad (Sinergia Tesis ↔ Código)
 
-| Capa                 | Tecnología                                                                    | Propósito / Restricción                                                                                     |
-| -------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Backend              | **NestJS** (Node.js + TypeScript)                                             | API REST, validación, guards de RBAC                                                                        |
-| Frontend             | **Angular** (TypeScript)                                                      | SPA multi-rol, portal del cliente                                                                           |
-| Base de datos        | **PostgreSQL** gestionada en **Neon**                                         | Única BD activa. Extensible a Postgres autoalojado — NO usar features propietarias sin equivalente estándar |
-| ORM / acceso a datos | **Prisma**                                                                    | Capa de repositorios obligatoria (o el que se defina en `/docs/decisions.md`); nunca queries dispersas      |
-| Archivos             | **Cloudinary**                                                                | PDFs, planos, escaneos. NUNCA archivos binarios en PostgreSQL                                               |
-| Hosting              | **Render** (principal). Respaldo: Railway/Fly.io (backend), Vercel (frontend) | Código desacoplado del proveedor para migración simple                                                      |
-| Lenguaje             | **TypeScript en todo el stack**                                               | Tipos/interfaces compartidos entre backend y frontend cuando sea posible                                    |
+**SALMATECONS** es el sistema web integral de gestión de recursos, presupuestos, programación temporal y seguimiento físico-financiero de obras civiles para la empresa constructora **Salmatecons** (Cochabamba, Bolivia), desarrollado como **Proyecto de Grado** bajo el **Proceso Unificado Ágil (AUP)**.
 
-### Regla estricta de tipado — PROHIBIDO `any`
+### Documentación Oficial de Referencia (Lectura Obligatoria)
 
-- **PROHIBIDO el uso de `any`** en cualquier parte del código TypeScript (backend o frontend).
-- Todo dato debe tener un tipo, interfaz o DTO explícito.
-- Si un tipo es genuinamente desconocido o dinámico: usar `unknown` y **validarlo/parsearlo** (con `zod`, `class-validator` o guard de tipo) ANTES de operar sobre él.
-- `any` como atajo = incumplimiento grave. En revisión, se rechaza el cambio.
-
-### Principio de extensibilidad hacia despliegue híbrido
-
-1. NUNCA hardcodear la cadena de conexión a la BD. Siempre variables de entorno (`.env` / `process.env`), nunca en el código.
-2. El acceso a datos vive SIEMPRE detrás de una capa de repositorios/servicios. Prohibido `prisma.queryRaw`/queries dispersas fuera de `repositories/`.
-3. Evitar features exclusivas de Neon (extensiones, funciones, config) que no existan en PostgreSQL estándar autoalojado.
-4. Toda decisión que dependa específicamente de Neon debe documentarse en `/docs/decisions.md` con una nota "Dependencia Neon" para identificarla y adaptarla fácil.
+- **Documento Principal de Tesis (Word):**
+  `/home/svfabio/university/07-profile/01-perfil/avanzando/Proyecto_de_Grado_Salmatecons.docx`
+  _(Para inspeccionarlo desde terminal sin corromper formato: `python3` con `python-docx` o `unzip -p ... word/document.xml`. Contiene el Capítulo I [Objetivos y Alcance registrados — NO alterar], Capítulo III [Auditoría Arbieto, Tabla 15, Tabla 16, RF01–RF15, RNF01–RNF05] y Capítulo IV [Product Backlog de 36 HUs en 7 Épicas, Modelo Conceptual, Lógico 3FN y Físico])._
+- **Guía Visual UI/UX Oficial (36 Mockups Retina):**
+  `/home/svfabio/university/07-profile/01-perfil/avanzando/assets/mockups/hu-01.png` … `hu-36.png`
+  _(Diseño minimalista de alta precisión estilo ElevenLabs / Linear / shadcn-ui con iconografía SVG limpia, RBAC en barra lateral, Diagrama Gantt + Red AON, optimizador visual de barras de acero de 12 m, asistencia móvil táctil offline `48×48 px`, Semáforo de destajo, Curva S EVM y Portal del Cliente con visor visual 3D por etapas constructivas)._
+- **Referencia DDL SQL (27 Tablas):**
+  `/home/svfabio/university/07-profile/01-perfil/avanzando/assets/modelo_fisico_salmatecons.sql`
+- **Documentación viva de BD en este repositorio:**
+  `documentos/bd/erd.md` y `documentos/bd/diccionario-datos.md`
 
 ---
 
-## 3. Arquitectura y modelo de datos (jerarquía central — NO romper)
+## 2. Stack Técnico (Adaptado al Repositorio Oficial)
 
-```
-Cliente
- └── Inmueble  (relación MUCHOS-A-MUCHOS vía tabla intermedia)
-      └── Trámite
-           ├── Estado actual + historial de estados
-           ├── Motivo de bloqueo (cuando estado = "Observado" | "Documentos incompletos")
-           └── Documentos (referencia a Cloudinary, NUNCA el archivo binario)
-```
-
-### Reglas no negociables de datos
-
-- **Cliente ↔ Inmueble es MUCHOS-A-MUCHOS** vía tabla intermedia (`cliente_inmueble` o similar). NUNCA simplificar a 1 a 1. Un inmueble puede tener varios dueños (herencias); un cliente puede tener varios inmuebles.
-- Todo trámite pertenece a un inmueble; todo inmueble a uno o más clientes. **Ningún trámite puede existir "suelto".**
-- El motor de estados es **genérico y configurable por tipo de trámite** (~40 tipos: aprobación de plano, inscripción, regularización, municipales...). Una sola estructura de datos modela estados, transiciones y pasos configurados por tipo. PROHIBIDO crear una tabla por tipo de trámite.
-
-### Estructura de módulos por dominio (NestJS)
-
-```
-src/
-├── clientes/        ← módulo Cliente
-├── inmuebles/       ← módulo Inmueble
-├── tramites/        ← módulo Trámite + motor de seguimiento
-├── documentos/      ← módulo Documentos (Cloudinary)
-├── usuarios/        ← módulo Usuarios y Roles (RBAC)
-├── auth/            ← autenticación
-├── repositories/    ← capa de datos (única que toca Prisma)
-├── common/          ← guards, decoradores, pipes, interceptores
-│   └── guards/      ← RolesGuard, JwtAuthGuard
-└── config/          ← env.ts, constantes
-```
-
-Regla de capas: Controller → Service → Repository → Prisma. Cada capa habla SOLO con la inmediata inferior. Un controller NUNCA importa un repository. Un repository NUNCA contiene lógica de negocio.
+| Capa                     | Tecnología                                             | Propósito y Restricciones                                                                                                                                                                       |
+| ------------------------ | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Backend**              | **NestJS 11** (Node.js + TypeScript)                   | API REST, RBAC Guards, motor APU/CPM/EVM, importación Excel (`.xlsx`), generación de PDFs (`Certificado de Avance`, `Liquidación Final`), sincronización Outbox idempotente.                    |
+| **Frontend**             | **Angular 21** (TypeScript + Tailwind / Design Tokens) | SPA + **PWA Offline-First** (`@angular/service-worker` + **IndexedDB** cola Outbox FIFO), interfaz fiel a los 36 mockups (`hu-01`..`hu-36`).                                                    |
+| **Base de Datos**        | **PostgreSQL 16** (Docker local / Neon cloud)          | Motor único de persistencia. Precisión `NUMERIC(14,4)` para costos/volúmenes, `JSONB` con índice GIN para cómputos/actas, triggers ACID de **Kardex CPP** y políticas **RLS** por proyecto/rol. |
+| **ORM / Acceso a Datos** | **Prisma** (+ migraciones SQL para RLS/triggers)       | Capa de repositorios obligatoria en `backend/src/repositories/`. Prohibidas queries dispersas en controllers o services.                                                                        |
+| **Archivos / Fotos**     | **Cloudinary** (o S3 compatible por env)               | Evidencia fotográfica de avances de obra y respaldos PDF. **NUNCA** almacenar archivos binarios dentro de PostgreSQL.                                                                           |
+| **Lenguaje**             | **TypeScript estricto en todo el stack**               | Contratos compartidos e interfaces explícitas.                                                                                                                                                  |
 
 ---
 
-## 4. Épicas del sistema y su GOAL
+## 3. Reglas de Calidad de Código (Cero Code Smells)
 
-| #   | Épica                               | GOAL (para qué existe)                                                                                                                                                                                                                                                                                                                          |
-| --- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | **Gestión de Clientes e Inmuebles** | Mantener el directorio maestro (clientes + inmuebles + relación M:N). Sin esto, ningún trámite tiene a qué colgarse. Alta/edición de clientes, inmuebles (matrícula, código catastral, dirección, superficie) y asociación M:N.                                                                                                                 |
-| 2   | **Gestión Legal**                   | Espacio de trabajo del abogado para la parte jurídica de cada trámite, con registro de cada paso. Asignación de trámites legales, documentación legal, presentaciones ante entidades (Derechos Reales), observaciones legales y resolución, actualización de estado vía motor de seguimiento. Esta épica ESCRIBE el estado de trámites legales. |
-| 3   | **Gestión Técnica**                 | Equivalente del abogado, pero para el arquitecto: parte técnica/constructiva. Flujos legal y técnico avanzan en paralelo sin pisarse. Planos versionados, mediciones/inspecciones, observaciones técnicas, actualización de estado vía motor. Esta épica ESCRIBE el estado de trámites técnicos.                                                |
-| 4   | **Seguimiento de Trámites**         | Única fuente de verdad sobre "en qué estado está cada trámite y qué le falta", genérica para los ~40 tipos. Estados/transiciones válidas, % de avance, motivo de bloqueo, historial completo (quién/cuándo/por qué). Gestión Legal y Técnica disparan; esta épica modela, guarda y expone.                                                      |
-| 5   | **Portal del Cliente**              | Que el cliente entienda de un vistazo el avance de cada trámite sin llamar a la oficina. Inmuebles del cliente, trámites por inmueble, barra de progreso, estado en lenguaje claro, motivo de bloqueo, última actualización. SOLO LECTURA — el cliente nunca edita.                                                                             |
-| 6   | **Gestión de Usuarios y Roles**     | Controlar quién entra y qué ve/hace cada quien. Usuarios internos + rol, autenticación, autorización en CADA endpoint del backend (no solo ocultar botones), asociación de usuarios a la cartera de casos que les corresponde ver.                                                                                                              |
+### Tipado Estricto — PROHIBIDO `any`
 
----
+- **PROHIBIDO `any`** en todo el backend y frontend (`eslint` / `tsc` estricto).
+- Todo payload, respuesta y evento tiene DTO, interfaz o tipo explícito.
+- Para datos dinámicos (`JSONB` de cómputos métricos, filas de Excel importado, claims JWT): usar `unknown` y validarlos con `class-validator` o `zod` ANTES de operar.
 
-## 5. Convenciones de código
+### Arquitectura Limpia y Anti-Code-Smells
 
-### Nombres de archivos (NestJS)
-
-| Tipo            | Convención                        | Ejemplo                     |
-| --------------- | --------------------------------- | --------------------------- |
-| Módulo          | `camelCase.module.ts`             | `tramites.module.ts`        |
-| Controller      | `camelCase.controller.ts`         | `tramites.controller.ts`    |
-| Service         | `camelCase.service.ts`            | `tramites.service.ts`       |
-| Repository      | `camelCase.repository.ts`         | `tramites.repository.ts`    |
-| DTO             | `camelCase.dto.ts` (o `*.dto.ts`) | `crear-tramite.dto.ts`      |
-| Guard/Decorador | PascalCase                        | `RolesGuard.ts`, `@Roles()` |
-
-### Identificadores
-
-- Variables y funciones: `camelCase`
-- Clases y tipos: `PascalCase`
-- Constantes: `SCREAMING_SNAKE_CASE`
-- Zod schemas: `NounSchema`
-- Modelos Prisma: nombre del modelo tal cual
-
-### Reglas generales de código
-
-- `async/await` SIEMPRE. Prohibidos callbacks y cadenas `.then()` salvo casos inevitables.
-- Toda función pública debe tener tipo de retorno explícito.
-- Sin `console.log` en rutas de producción: usar el logger estructurado del framework.
-- Sin errores tragados: todo `catch` re-lanza, registra, o devuelve un error tipado.
-- Validación de requests SIEMPRE con `class-validator`/DTOs (o `zod` si se define), ANTES de llegar al controller.
-- Errores de dominio: clases tipadas que extienden `AppError` (con `statusCode` y `code`), nunca errores crudos al cliente.
-- Sin archivos muertos en la raíz; scripts en `scripts/`.
-
-### TDD estricto (obligatorio)
-
-Toda la lógica de dominio (services, repositories, controllers y, en general, cualquier módulo con comportamiento) se desarrolla con TDD estricto en tres fases:
-
-1. **RED**: se escribe PRIMERO el test que falla, antes que el código de producción. El test debe fallar por la razón correcta: la funcionalidad aún no existe.
-2. **GREEN**: se implementa el código mínimo necesario para que el test pase.
-3. **REFACTOR**: se limpia y mejora la implementación manteniendo todos los tests en verde.
-
-Reglas obligatorias:
-
-- Ningún service, repository o controller se considera completo sin su test unitario (`*.spec.ts`) que cubra el comportamiento y los casos de error. Los tests viajan en el MISMO commit que el código que verifican.
-- Tests unitarios: `pnpm run test` (jest, SIN base de datos viva — los servicios de acceso a datos se prueban con mocks para que la suite sea rápida y determinista).
-- Tests de integración: `pnpm run test:e2e`.
-- Cobertura: `pnpm run test:cov`. La nueva lógica de dominio no debe reducir la cobertura global del módulo que toca.
-- **CI**: la suite completa (`pnpm run lint`, `pnpm run test`, `pnpm run build`, `pnpm run test:e2e`) corre en GitHub Actions en cada push a `main` y en cada PR. Un PR con tests en rojo no se fusiona.
-- **Typecheck de specs (obligatorio antes de commitear en el backend)**: `nest build` EXCLUYE los `*.spec.ts` y jest los transpila sin typecheck completo. El único gate que tipa los specs del backend es `pnpm exec tsc --noEmit` (corre en CI como `typecheck-backend`). Tras modificar o crear cualquier spec del backend, ejecutar `pnpm exec tsc --noEmit` localmente y dejarlo limpio ANTES de commitear.
-
-### Commits
-
-- Conventional Commits: `feat:`, `fix:`, `refactor:`, `docs:`, `chore:`, `test:`
-- Un commit = un cambio lógico (work unit). Tests y docs del cambio viajan con el código.
-- Prohibido: "WIP", "fix stuff", "changes".
-- Ramas: `feat/<slug>`, `fix/<slug>`, `refactor/<slug>`.
-- Sin atribución de IA en commits (no añadir "Co-Authored-By" ni firmas de IA).
+- **Capas estrictas en NestJS:** `Controller → Service → Repository → Prisma`. Cada capa habla solo con la inmediata inferior. Un controller NUNCA importa Prisma ni un repository. Un repository NUNCA contiene lógica de negocio.
+- **Sin duplicación (DRY):** extraer helpers puros y motores de cálculo deterministas (APU, Cortes de Acero 12 m, CPM Forward/Backward Pass, Kardex CPP, Semáforo Destajo, EVM) como módulos/funciones de dominio sin efectos secundarios para testearlos al 100%.
+- **Funciones pequeñas y cohesivas:** retorno temprano (early returns), anidamiento superficial (máximo 2–3 niveles), sin funciones monolíticas ni `switch/if-else` gigantes para variantes (usar mapas/tablas de estrategias).
+- **Sin valores mágicos:** constantes de dominio explícitas (ej. `MAX_MERMA_APU = 0.30`, `BARRA_COMERCIAL_M = 12`, `UMBRAL_SEMAFORO_VERDE = 0.90`, `UMBRAL_SEMAFORO_AMARILLO = 0.75`, `RETENCION_GARANTIA_DEFAULT = 0.05`).
+- **`async/await` siempre:** prohibidos callbacks anidados y cadenas `.then()`.
+- **Manejo explícito de errores:** clases de error de dominio tipadas (`AppError` con `statusCode` y `code`). Cero `catch` vacíos, cero `console.log` en producción (usar `Logger` de NestJS), cero stack traces expuestos al cliente.
+- **Sin archivos muertos ni scripts sueltos** en la raíz; utilidades en `scripts/`.
 
 ---
 
-## 6. Reglas de negocio NO NEGOCIABLES
+## 4. Épicas y Módulos del Sistema (36 HUs del Capítulo IV)
 
-1. **Jerarquía de datos intacta**: Cliente ↔ Inmueble (M:N) → Trámite → Estado/historial/motivo/documentos. Ningún trámite suelto.
-2. **RBAC obligatorio en el backend**: CADA endpoint valida el rol ANTES de ejecutar cualquier acción. La UI puede ocultar opciones, pero eso NUNCA sustituye la validación del servidor.
-   - Cliente → ve solo sus inmuebles/trámites, SOLO LECTURA.
-   - Abogado → trámites legales asignados: cambia estados, observaciones, documentos legales.
-   - Arquitecto → trámites técnicos asignados: planos, observaciones técnicas, aprueba/rechaza aspectos técnicos.
-   - Admin → todo: reasigna, gestiona usuarios, reportes globales.
-3. **Estructura de Cloudinary generada por código** (nunca el usuario elige carpeta a mano):
-   ```
-   /clientes/{cliente_id}/inmuebles/{inmueble_id}/tramites/{tramite_id}/{nombre_archivo}
-   ```
-   Cada subida debe: (1) guardarse en Cloudinary con esa ruta, (2) registrarse en la tabla `documentos` con referencia al `tramite_id`, (3) etiquetarse con tags (`tipo:plano`, `tipo:certificado`, etc.) para búsquedas.
-4. **Prohibido `any`** en todo el TypeScript (ver §2).
-5. **Esquema de BD documentado o el cambio no está completo** (ver §7).
-6. **Los archivos binarios nunca van a PostgreSQL** — solo la referencia a Cloudinary.
+| #     | Épica                                          | HUs               | Dominio y Alcance Funcional                                                                                                                                                                                                                                                                                                                                                                      |
+| ----- | ---------------------------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **1** | **Seguridad y Offline-First**                  | `HU-01` – `HU-03` | Autenticación JWT + bloqueo por intentos, gestión de usuarios/roles (`ADMIN`, `GERENTE`, `ALMACENERO`, `CAPATAZ`) y asignación M:N a frentes de obra (RLS), gestor de cola Outbox en IndexedDB con idempotencia y resolución de conflictos.                                                                                                                                                      |
+| **2** | **Proyectos y Presupuestos APU Versionados**   | `HU-04` – `HU-15` | Proyectos multi-estado, catálogo maestro de insumos + importación Excel `.xlsx`, rubros jerárquicos, cómputos métricos paramétricos con deducción de vanos (`CHECK` cimientos ≥ 0.40×0.60 m), **planilla optimizada de cortes de acero 12 m**, matrices APU + clonado y cascada CABOCO, versionado congelable de presupuestos, órdenes de cambio/adicionales y explosión consolidada de insumos. |
+| **3** | **Programación Temporal CPM Dinámica**         | `HU-16` – `HU-18` | Ajuste interactivo de obreros por actividad (`Duración = ceil(Volumen / (Rendimiento × Obreros))`), precedencias tecnológicas (`FS`, `SS`, `FF`) con esperas obligatorias de curado (24–48 h) y detección de ciclos (DAG), vista sincronizada **Tabla CPM + Diagrama Gantt + Red AON**.                                                                                                          |
+| **4** | **Almacén, Kardex CPP y Desvíos**              | `HU-19` – `HU-23` | Kardex continuo físico-valorado con alertas de Punto de Reorden (ROP), ingresos por nota de remisión con recálculo atómico de CPP, vales digitales de salida imputados obligatoriamente a un `item_obra`, registro de mermas/devoluciones y reasignación de remanentes solo desde obras cerradas, comparativo Planificado (APU) vs. Real (Vales).                                                |
+| **5** | **Mano de Obra, Planillas y Destajo**          | `HU-24` – `HU-28` | Nómina de jornaleros y anticipos, captura diaria de asistencia offline (`1.0`, `0.5`, `0.0`) con botones táctiles `≥ 48×48 px`, liquidación periódica (`SEMANAL`, `QUINCENAL`, `MENSUAL`), contratos a destajo con retención del **5% de Fondo de Garantía**, certificación en campo y **Semáforo de Desempeño** (Verde ≥ 90%, Amarillo 75–89%, Rojo < 75% bloquea pagos).                       |
+| **6** | **Avance, Evidencia Fotográfica y Cierre**     | `HU-29` – `HU-32` | Registro de avance físico-financiero por ítem sin sobre-ejecución + fotos georreferenciadas/fechadas, emisión de **Certificado de Avance PDF**, **Actas de Recepción Provisional y Definitiva** (observaciones y periodo de garantía), y **Liquidación Final** (`Contrato + Adicionales − Ejecutado`).                                                                                           |
+| **7** | **Panel Multi-Proyecto, EVM y Portal Cliente** | `HU-33` – `HU-36` | Tablero gerencial multi-proyecto, seguimiento **EVM y Curva S** (`PV`, `EV`, `AC`, `SPI`, `CPI`), generación/revocación de enlaces públicos temporales y **Portal del Cliente** (solo lectura, modelo visual 3D simplificado por etapas, avance por rubro y fotos aprobadas; **cero exposición de costos internos, APUs ni planillas**).                                                         |
 
 ---
 
-## 7. Documentación viva de la base de datos (OBLIGATORIO)
+## 5. Reglas de Negocio No Negociables
 
-Cada vez que un cambio de código modifique el esquema (nueva tabla, columna, relación, índice, cambio de tipo), el MISMO commit DEBE actualizar:
-
-1. **ERD** → `/docs/bd/erd.md` — diagrama entidad-relación actualizado (Mermaid embebido en Markdown, versionable como texto).
-2. **Diccionario de datos** → `/docs/bd/diccionario-datos.md` — una entrada por tabla: nombre, propósito, y por cada columna: nombre, tipo, nullable, si es FK (y a qué tabla apunta), y descripción breve.
-
-**Ningún cambio de esquema se considera completo sin estos dos archivos actualizados en la misma tarea.** Si el agente detecta que un cambio de esquema se hizo sin actualizar `/docs/bd/`, debe señalarlo y corregirlo antes de continuar.
-
----
-
-## 8. Qué NO debe hacer la IA NUNCA
-
-- ❌ Usar `SQLite` o cualquier BD distinta de PostgreSQL/Neon (sin autorización explícita).
-- ❌ Guardar archivos binarios (PDF, planos, escaneos) en PostgreSQL.
-- ❌ Exponer un endpoint sin validar rol en el backend.
-- ❌ Crear carpetas en Cloudinary manualmente o dejar que el usuario elija la ruta.
-- ❌ Romper la relación muchos-a-muchos Cliente–Inmueble (simplificar a 1:1 o 1:N).
-- ❌ Usar `any` en TypeScript.
-- ❌ Escribir lógica de dominio (services, repositories, controllers) sin escribir primero el test que falla (TDD estricto, ver §5).
-- ❌ Modificar el esquema de BD sin actualizar `/docs/bd/erd.md` y `/docs/bd/diccionario-datos.md`.
-- ❌ Hardcodear credenciales, tokens o cadenas de conexión en el código (siempre `.env`, nunca committear `.env` real).
-- ❌ Crear una tabla por tipo de trámite — el motor de estados es genérico y configurable.
-- ❌ Dejar trámites sin inmueble o inmuebles sin cliente.
-- ❌ Registrar errores crudos (stack traces, rutas internas) en respuestas HTTP al cliente.
-- ❌ Cambiar el stack (NestJS/Angular/Neon/Cloudinary/Render) sin autorización explícita.
-- ❌ Escribir código que dependa de particularidades exclusivas de Neon sin documentarlo como "Dependencia Neon".
+1. **Trazabilidad financiera exacta:** Todo monto y volumen en PostgreSQL usa `NUMERIC(14,4)` (o `NUMERIC(14,2)` en totales), jamás `FLOAT`/`DOUBLE`.
+2. **RBAC + RLS obligatorio en servidor:** Cada endpoint NestJS valida rol mediante `JwtAuthGuard` + `RolesGuard`, y las consultas por frente aplican aislamiento por proyecto asignado (capataz y almacenero solo ven sus obras asignadas).
+3. **Inmutabilidad de línea base y cierres:** Una versión de presupuesto `APROBADA`, un `CertificadoAvance` emitido o una `PlanillaLiquidacion` aprobada son de solo lectura. Cambios contractuales posteriores van por `OrdenCambio`.
+4. **Cierre de obra estricto:** No se permite emitir `ActaRecepcion DEFINITIVA` ni aprobar `LiquidacionFinal` si no existe `ActaRecepcion PROVISIONAL` previa con **cero** observaciones pendientes.
+5. **Integridad de Almacén:** Un egreso (`EGRESO`) SIEMPRE requiere `item_id` imputado y saldo suficiente. Está prohibido transferir stock entre dos obras activas en ejecución; solo se admite reasignar remanentes desde obras en estado `ENTREGADA`.
+6. **Aislamiento del Portal Cliente:** El endpoint público del cliente (`EnlaceCliente`) filtra estrictamente hacia DTOs públicos (`porcentaje_avance`, `estado`, `etapas_3d`, `fotos` con `visible_cliente = true`). Prohibido filtrar `precio_unitario`, `composicion_apu`, `kardex_saldo` o `planilla_liquidacion`.
+7. **Idempotencia Offline-First:** Toda mutación generada en campo offline (`asistencia_jornal`, `movimiento_almacen`, `avance_item`, `avance_destajo`) porta un `UUID` generado por el cliente y se procesa idempotentemente en orden cronológico FIFO.
 
 ---
 
-## 9. Comandos del proyecto
+## 6. TDD Estricto, Documentación de BD y Commits
 
-> Placeholders — completar cuando el repo esté armado.
+### Flujo TDD Obligatorio
 
-### Backend (NestJS)
+1. **RED:** Escribir primero el test unitario (`*.spec.ts`) o de integración que falla por la razón correcta.
+2. **GREEN:** Implementar el código mínimo limpio y tipado para pasarlo.
+3. **REFACTOR:** Eliminar duplicación y mejorar legibilidad manteniendo la suite en verde.
 
-```bash
-cd backend
-pnpm install
-pnpm run start:dev      # servidor de desarrollo
-pnpm run build          # compilar
-pnpm run test           # tests unitarios
-pnpm run test:e2e       # tests de integración
-pnpm run lint           # lint
-pnpm run migration:run  # aplicar migraciones
-pnpm run migration:generate --name=nombre  # generar migración
-npx prisma studio       # inspección visual de datos
-```
+### Gates de Verificación Local (antes de cada commit)
 
-### Frontend (Angular)
+- **Backend:** `cd backend && pnpm run lint && pnpm exec tsc --noEmit && pnpm run test && pnpm run build`
+- **Frontend:** `cd frontend && pnpm run lint && pnpm run test && pnpm run build`
+- **Base de datos viva:** Todo cambio en `backend/prisma/schema.prisma` o migraciones SQL DEBE actualizar en el **mismo commit**:
+  1. `documentos/bd/erd.md` (diagrama Mermaid ER completo)
+  2. `documentos/bd/diccionario-datos.md` (tablas, columnas, tipos, FKs, reglas)
 
-```bash
-cd frontend
-pnpm install
-pnpm run start           # ng serve
-pnpm run build           # compilación de producción
-pnpm run test            # tests unitarios (Karma/Jest)
-pnpm run lint            # lint
-```
+### Convenciones de Commits
+
+- Conventional Commits únicamente: `feat:`, `fix:`, `refactor:`, `docs:`, `test:`, `chore:`.
+- Prohibido añadir `"Co-Authored-By"` o firmas de IA en los commits.
+- Un commit = una unidad de trabajo coherente (código + tests + docs de BD).
 
 ---
 
-## 10. Cómo pedir aclaración (PARE y pregunte)
+## 7. Qué NO Debe Hacer la IA NUNCA
 
-1. Si una tarea no está clara, está incompleta, o contradice este documento → **PARE inmediatamente** y pregunte al usuario antes de asumir o inventar.
-2. Si una decisión de arquitectura no está cubierta aquí (nueva dependencia, nuevo patrón, duda de modelado) → pregunte y, si se resuelve, regístrela en `/docs/decisions.md`.
-3. No improvise reglas de negocio: si un estado de trámite, una transición o un permiso no está definido, pregunte.
-4. Antes de declarar una tarea "completa", verifique contra este documento: jerarquía intacta, RBAC en backend, documentación de BD actualizada, sin `any`, sin credenciales en código, convenciones de commit respetadas.
+- ❌ Usar `any` en TypeScript (backend o frontend).
+- ❌ Usar `FLOAT` para dinero/volúmenes o guardar binarios/fotos dentro de PostgreSQL.
+- ❌ Exponer endpoints sin `@Roles()` / `JwtAuthGuard` o exponer costos internos en el Portal Cliente.
+- ❌ Permitir sobre-ejecución física, egresos sin ítem imputado, ciclos en el grafo CPM o recepción definitiva con observaciones abiertas.
+- ❌ Romper la jerarquía de capas (`Controller → Service → Repository → Prisma`).
+- ❌ Escribir lógica de dominio sin tests previos (TDD) ni omitir `tsc --noEmit` en specs del backend.
+- ❌ Modificar `schema.prisma` sin actualizar `documentos/bd/erd.md` y `documentos/bd/diccionario-datos.md`.
+- ❌ Hardcodear credenciales, tokens o URLs secretas en código (siempre `.env`).
+- ❌ Alterar los objetivos o alcance registrados en el Capítulo I del Word de tesis sin instrucción explícita.

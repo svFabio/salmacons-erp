@@ -1,4 +1,4 @@
-// Prisma schema — SALMA
+// Prisma schema — SALMATECONS (Proyecto de Grado)
 // Datasource connection via DATABASE_URL env var (never hardcoded)
 
 generator client {
@@ -11,182 +11,532 @@ datasource db {
 }
 
 // ─────────────────────────────────────────────
-// CLIENTE
+// ENUMS DEL DOMINIO
 // ─────────────────────────────────────────────
-
-model Cliente {
-  id        String   @id @default(uuid())
-  nombres   String
-  apellidos String
-  ci        String   @unique
-  email     String?  @unique
-  telefono  String?
-  direccion String?
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt      @map("updated_at")
-
-  inmuebles ClienteInmueble[]
-
-  @@map("clientes")
-}
-
-// ─────────────────────────────────────────────
-// INMUEBLE
-// ─────────────────────────────────────────────
-
-model Inmueble {
-  id              String   @id @default(uuid())
-  matricula       String?  @unique
-  codigoCatastral String?  @unique @map("codigo_catastral")
-  direccion       String
-  superficie      Decimal? @db.Decimal(10, 2)
-  descripcion     String?
-  createdAt       DateTime @default(now()) @map("created_at")
-  updatedAt       DateTime @updatedAt      @map("updated_at")
-
-  clientes ClienteInmueble[]
-  tramites Tramite[]
-
-  @@map("inmuebles")
-}
-
-// ─────────────────────────────────────────────
-// TABLA INTERMEDIA EXPLICITA M:N Cliente-Inmueble
-// Explícita (no implicit M:N de Prisma) para poder
-// agregar columnas futuras como porcentaje_propiedad
-// ─────────────────────────────────────────────
-
-model ClienteInmueble {
-  clienteId  String             @map("cliente_id")
-  inmuebleId String             @map("inmueble_id")
-  rol        RolClienteInmueble @default(PROPIETARIO)
-  createdAt  DateTime           @default(now()) @map("created_at")
-
-  cliente  Cliente  @relation(fields: [clienteId], references: [id], onDelete: Cascade)
-  inmueble Inmueble @relation(fields: [inmuebleId], references: [id], onDelete: Cascade)
-
-  @@id([clienteId, inmuebleId])
-  @@map("cliente_inmueble")
-}
 
 enum RolUsuario {
   ADMIN
-  ABOGADO
-  ARQUITECTO
-  CLIENTE
+  GERENTE
+  ALMACENERO
+  CAPATAZ
 
   @@map("rol_usuario")
 }
 
-model Usuario {
-  id           String     @id @default(uuid())
-  email        String     @unique
-  passwordHash String     @map("password_hash")
-  nombre       String
-  apellido     String
-  rol          RolUsuario @default(CLIENTE)
-  activo       Boolean    @default(true)
-  createdAt    DateTime   @default(now()) @map("created_at")
-  updatedAt    DateTime   @updatedAt      @map("updated_at")
+enum EstadoObra {
+  PLANIFICACION
+  EN_EJECUCION
+  EN_RECEPCION
+  EN_GARANTIA
+  ENTREGADA
 
-  historialTramites HistorialTramite[]
+  @@map("estado_obra")
+}
+
+enum TipoInsumo {
+  MATERIAL
+  MANO_OBRA
+  EQUIPO
+
+  @@map("tipo_insumo")
+}
+
+enum EstadoPresupuesto {
+  BORRADOR
+  APROBADA
+  HISTORICA
+
+  @@map("estado_presupuesto")
+}
+
+enum TipoPrecedencia {
+  FS
+  SS
+  FF
+
+  @@map("tipo_precedencia")
+}
+
+enum TipoMovimiento {
+  INGRESO
+  EGRESO
+  MERMA
+  DEVOLUCION
+  REMANENTE
+
+  @@map("tipo_movimiento")
+}
+
+enum PeriodicidadPago {
+  SEMANAL
+  QUINCENAL
+  MENSUAL
+
+  @@map("periodicidad_pago")
+}
+
+enum EstadoSemaforo {
+  VERDE
+  AMARILLO
+  ROJO
+
+  @@map("estado_semaforo")
+}
+
+enum TipoRecepcion {
+  PROVISIONAL
+  DEFINITIVA
+
+  @@map("tipo_recepcion")
+}
+
+// ─────────────────────────────────────────────
+// ÉPICA 1: SEGURIDAD, ROLES Y ASIGNACIÓN RLS
+// ─────────────────────────────────────────────
+
+model Usuario {
+  id               String     @id @default(uuid()) @db.Uuid
+  email            String     @unique @db.VarChar(120)
+  passwordHash     String     @map("password_hash")
+  nombreCompleto   String     @map("nombre_completo") @db.VarChar(120)
+  rol              RolUsuario
+  activo           Boolean    @default(true)
+  intentosFallidos Int        @default(0) @map("intentos_fallidos")
+  bloqueadoHasta   DateTime?  @map("bloqueado_hasta")
+  createdAt        DateTime   @default(now()) @map("created_at")
+  updatedAt        DateTime   @updatedAt @map("updated_at")
+
+  asignaciones ProyectoAsignacion[]
 
   @@map("usuarios")
 }
 
-// ─────────────────────────────────────────────
-// ENUMS
-// ─────────────────────────────────────────────
+model Cliente {
+  id          String   @id @default(uuid()) @db.Uuid
+  razonSocial String   @map("razon_social") @db.VarChar(150)
+  nitCi       String   @unique @map("nit_ci") @db.VarChar(25)
+  telefono    String?  @db.VarChar(30)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
 
-enum RolClienteInmueble {
-  PROPIETARIO
-  HEREDERO
-  REPRESENTANTE
-  COPROPIETARIO
+  proyectos Proyecto[]
 
-  @@map("rol_cliente_inmueble")
+  @@map("clientes")
+}
+
+model Proyecto {
+  id          String     @id @default(uuid()) @db.Uuid
+  clienteId   String     @map("cliente_id") @db.Uuid
+  nombre      String     @db.VarChar(120)
+  ubicacion   String     @db.VarChar(150)
+  fechaInicio DateTime   @map("fecha_inicio") @db.Date
+  plazoDias   Int        @map("plazo_dias")
+  estado      EstadoObra @default(PLANIFICACION)
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+
+  cliente              Cliente               @relation(fields: [clienteId], references: [id], onDelete: Restrict)
+  asignaciones         ProyectoAsignacion[]
+  presupuestoVersiones PresupuestoVersion[]
+  ordenesCambio        OrdenCambio[]
+  actividadesCpm       ActividadCpm[]
+  kardexSaldos         KardexSaldo[]
+  movimientosOrigen    MovimientoAlmacen[]   @relation("MovimientoOrigenProyecto")
+  asistencias          AsistenciaJornal[]
+  anticipos            AnticipoTrabajador[]
+  planillas            PlanillaLiquidacion[]
+  contratosDestajo     ContratoDestajo[]
+  certificados         CertificadoAvance[]
+  actasRecepcion       ActaRecepcion[]
+  liquidacionFinal     LiquidacionFinal?
+  enlacesCliente       EnlaceCliente[]
+
+  @@map("proyectos")
+}
+
+model ProyectoAsignacion {
+  usuarioId  String   @map("usuario_id") @db.Uuid
+  proyectoId String   @map("proyecto_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  usuario  Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  proyecto Proyecto @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+
+  @@id([usuarioId, proyectoId])
+  @@map("proyecto_asignacion")
 }
 
 // ─────────────────────────────────────────────
-// TRÁMITES Y MOTOR DE ESTADOS
+// ÉPICA 2: CATÁLOGO, CÓMPUTOS Y PRESUPUESTOS APU
 // ─────────────────────────────────────────────
 
-enum AreaTramite {
-  LEGAL
-  TECNICA
+model Insumo {
+  id          String     @id @default(uuid()) @db.Uuid
+  codigo      String     @unique @db.VarChar(20)
+  descripcion String     @db.VarChar(150)
+  tipo        TipoInsumo
+  unidad      String     @db.VarChar(15)
+  precioBase  Decimal    @map("precio_base") @db.Decimal(14, 4)
+  stockMinimo Decimal    @default(0) @map("stock_minimo") @db.Decimal(14, 4)
+  proveedor   String?    @db.VarChar(120)
+  activo      Boolean    @default(true)
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
 
-  @@map("area_tramite")
+  composicionesApu ComposicionApu[]
+  kardexSaldos     KardexSaldo[]
+
+  @@map("insumos")
 }
 
-model TipoTramite {
-  id          String      @id @default(uuid())
-  nombre      String
-  area        AreaTramite
-  descripcion String?
-  createdAt   DateTime    @default(now()) @map("created_at")
-  updatedAt   DateTime    @updatedAt      @map("updated_at")
+model PresupuestoVersion {
+  id            String            @id @default(uuid()) @db.Uuid
+  proyectoId    String            @map("proyecto_id") @db.Uuid
+  numeroVersion Int               @map("numero_version")
+  estado        EstadoPresupuesto @default(BORRADOR)
+  montoTotal    Decimal           @default(0) @map("monto_total") @db.Decimal(14, 2)
+  createdAt     DateTime          @default(now()) @map("created_at")
 
-  pasos    PasoTipoTramite[]
-  tramites Tramite[]
+  proyecto Proyecto           @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+  rubros   PresupuestoRubro[]
 
-  @@map("tipos_tramite")
+  @@unique([proyectoId, numeroVersion])
+  @@map("presupuesto_version")
 }
 
-model PasoTipoTramite {
-  id                String   @id @default(uuid())
-  tipoTramiteId     String   @map("tipo_tramite_id")
-  nombreEstado      String   @map("nombre_estado")
-  orden             Int
-  requiereDocumento Boolean  @default(false) @map("requiere_documento")
-  createdAt         DateTime @default(now()) @map("created_at")
-  updatedAt         DateTime @updatedAt      @map("updated_at")
+model PresupuestoRubro {
+  id        String @id @default(uuid()) @db.Uuid
+  versionId String @map("version_id") @db.Uuid
+  codigo    String @db.VarChar(20)
+  nombre    String @db.VarChar(120)
+  orden     Int
 
-  tipoTramite TipoTramite @relation(fields: [tipoTramiteId], references: [id], onDelete: Cascade)
+  version PresupuestoVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  items   ItemObra[]
 
-  @@unique([tipoTramiteId, orden])
-  @@map("pasos_tipo_tramite")
+  @@map("presupuesto_rubro")
 }
 
-model Tramite {
-  id             String   @id @default(uuid())
-  inmuebleId     String   @map("inmueble_id")
-  tipoTramiteId  String   @map("tipo_tramite_id")
-  estadoActual   String   @map("estado_actual")
-  motivoBloqueo  String?  @map("motivo_bloqueo")
-  createdAt      DateTime @default(now()) @map("created_at")
-  updatedAt      DateTime @updatedAt      @map("updated_at")
+model ItemObra {
+  id                String  @id @default(uuid()) @db.Uuid
+  rubroId           String  @map("rubro_id") @db.Uuid
+  codigo            String  @db.VarChar(20)
+  descripcion       String  @db.VarChar(200)
+  unidad            String  @db.VarChar(15)
+  volumenNeto       Decimal @default(0) @map("volumen_neto") @db.Decimal(14, 4)
+  precioUnitario    Decimal @default(0) @map("precio_unitario") @db.Decimal(14, 4)
+  rendimientoDiario Decimal @default(1) @map("rendimiento_diario") @db.Decimal(10, 4)
+  metadata          Json    @default("{}")
 
-  inmueble    Inmueble      @relation(fields: [inmuebleId], references: [id], onDelete: Cascade)
-  tipoTramite TipoTramite   @relation(fields: [tipoTramiteId], references: [id], onDelete: Restrict)
-  historial   HistorialTramite[]
-  documentos  DocumentoTramite[]
+  rubro             PresupuestoRubro     @relation(fields: [rubroId], references: [id], onDelete: Cascade)
+  composicionesApu  ComposicionApu[]
+  cortesAcero       PlanillaCorteAcero[]
+  ordenesCambio     OrdenCambio[]
+  actividadesCpm    ActividadCpm[]
+  movimientosEgreso MovimientoAlmacen[]
+  contratosDestajo  ContratoDestajo[]
+  avances           AvanceItem[]
 
-  @@map("tramites")
+  @@map("item_obra")
 }
 
-model HistorialTramite {
-  id             String   @id @default(uuid())
-  tramiteId      String   @map("tramite_id")
-  usuarioId      String   @map("usuario_id")
-  estadoAnterior String?  @map("estado_anterior")
-  estadoNuevo    String   @map("estado_nuevo")
-  observacion    String?
-  fecha          DateTime @default(now())
+model ComposicionApu {
+  id           String  @id @default(uuid()) @db.Uuid
+  itemId       String  @map("item_id") @db.Uuid
+  insumoId     String  @map("insumo_id") @db.Uuid
+  rendimiento  Decimal @db.Decimal(14, 4)
+  factorMerma  Decimal @default(0) @map("factor_merma") @db.Decimal(5, 4)
+  subtotal     Decimal @default(0) @db.Decimal(14, 4)
 
-  tramite Tramite @relation(fields: [tramiteId], references: [id], onDelete: Cascade)
-  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  item   ItemObra @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  insumo Insumo   @relation(fields: [insumoId], references: [id], onDelete: Restrict)
 
-  @@map("historial_tramites")
+  @@unique([itemId, insumoId])
+  @@map("composicion_apu")
 }
 
-model DocumentoTramite {
-  id            String   @id @default(uuid())
-  tramiteId     String   @map("tramite_id")
-  cloudinaryUrl String   @map("cloudinary_url")
-  tipoDocumento String   @map("tipo_documento")
-  createdAt     DateTime @default(now()) @map("created_at")
+model PlanillaCorteAcero {
+  id                  String  @id @default(uuid()) @db.Uuid
+  itemId              String  @map("item_id") @db.Uuid
+  diametroMm          Decimal @map("diametro_mm") @db.Decimal(5, 2)
+  longitudPiezaM      Decimal @map("longitud_pieza_m") @db.Decimal(6, 2)
+  cantidadPiezas      Int     @map("cantidad_piezas")
+  barras12mRequeridas Int     @map("barras_12m_requeridas")
+  mermaPct            Decimal @map("merma_pct") @db.Decimal(5, 2)
 
-  tramite Tramite @relation(fields: [tramiteId], references: [id], onDelete: Cascade)
+  item ItemObra @relation(fields: [itemId], references: [id], onDelete: Cascade)
 
-  @@map("documentos_tramite")
+  @@map("planilla_corte_acero")
+}
+
+model OrdenCambio {
+  id             String   @id @default(uuid()) @db.Uuid
+  proyectoId     String   @map("proyecto_id") @db.Uuid
+  itemId         String?  @map("item_id") @db.Uuid
+  codigo         String   @db.VarChar(20)
+  descripcion    String
+  montoAdicional Decimal  @map("monto_adicional") @db.Decimal(14, 2)
+  aprobada       Boolean  @default(false)
+  registradoEn   DateTime @default(now()) @map("registrado_en")
+
+  proyecto Proyecto  @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+  item     ItemObra? @relation(fields: [itemId], references: [id], onDelete: SetNull)
+
+  @@map("orden_cambio")
+}
+
+// ─────────────────────────────────────────────
+// ÉPICA 3: PROGRAMACIÓN TEMPORAL CPM DINÁMICA
+// ─────────────────────────────────────────────
+
+model ActividadCpm {
+  id               String  @id @default(uuid()) @db.Uuid
+  proyectoId       String  @map("proyecto_id") @db.Uuid
+  itemId           String? @map("item_id") @db.Uuid
+  nombre           String  @db.VarChar(150)
+  obrerosAsignados Int     @default(1) @map("obreros_asignados")
+  duracionDias     Int     @map("duracion_dias")
+  es               Int     @default(0)
+  ef               Int     @default(0)
+  ls               Int     @default(0)
+  lf               Int     @default(0)
+  holgura          Int     @default(0)
+
+  proyecto    Proyecto         @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+  item        ItemObra?        @relation(fields: [itemId], references: [id], onDelete: SetNull)
+  sucesoras   PrecedenciaCpm[] @relation("ActividadPredecesora")
+  predecesoras PrecedenciaCpm[] @relation("ActividadSucesora")
+
+  @@map("actividad_cpm")
+}
+
+model PrecedenciaCpm {
+  predecesoraId String          @map("predecesora_id") @db.Uuid
+  sucesoraId    String          @map("sucesora_id") @db.Uuid
+  tipo          TipoPrecedencia @default(FS)
+  lagDias       Int             @default(0) @map("lag_dias")
+
+  predecesora ActividadCpm @relation("ActividadPredecesora", fields: [predecesoraId], references: [id], onDelete: Cascade)
+  sucesora    ActividadCpm @relation("ActividadSucesora", fields: [sucesoraId], references: [id], onDelete: Cascade)
+
+  @@id([predecesoraId, sucesoraId])
+  @@map("precedencia_cpm")
+}
+
+// ─────────────────────────────────────────────
+// ÉPICA 4: ALMACÉN Y KARDEX CPP
+// ─────────────────────────────────────────────
+
+model KardexSaldo {
+  id            String  @id @default(uuid()) @db.Uuid
+  proyectoId    String  @map("proyecto_id") @db.Uuid
+  insumoId      String  @map("insumo_id") @db.Uuid
+  saldoCantidad Decimal @default(0) @map("saldo_cantidad") @db.Decimal(14, 4)
+  cppActual     Decimal @default(0) @map("cpp_actual") @db.Decimal(14, 4)
+
+  proyecto    Proyecto            @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+  insumo      Insumo              @relation(fields: [insumoId], references: [id], onDelete: Restrict)
+  movimientos MovimientoAlmacen[]
+
+  @@unique([proyectoId, insumoId])
+  @@map("kardex_saldo")
+}
+
+model MovimientoAlmacen {
+  id              String         @id @db.Uuid
+  kardexId        String         @map("kardex_id") @db.Uuid
+  itemId          String?        @map("item_id") @db.Uuid
+  proyectoOrigenId String?       @map("proyecto_origen_id") @db.Uuid
+  tipo            TipoMovimiento
+  cantidad        Decimal        @db.Decimal(14, 4)
+  costoUnitario   Decimal        @map("costo_unitario") @db.Decimal(14, 4)
+  nroRemision     String?        @map("nro_remision") @db.VarChar(30)
+  motivo          String?
+  registradoEn    DateTime       @default(now()) @map("registrado_en")
+
+  kardex         KardexSaldo @relation(fields: [kardexId], references: [id], onDelete: Restrict)
+  item           ItemObra?   @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  proyectoOrigen Proyecto?   @relation("MovimientoOrigenProyecto", fields: [proyectoOrigenId], references: [id], onDelete: Restrict)
+
+  @@map("movimiento_almacen")
+}
+
+// ─────────────────────────────────────────────
+// ÉPICA 5: MANO DE OBRA, PLANILLAS Y DESTAJO
+// ─────────────────────────────────────────────
+
+model Trabajador {
+  id             String  @id @default(uuid()) @db.Uuid
+  ci             String  @unique @db.VarChar(20)
+  nombreCompleto String  @map("nombre_completo") @db.VarChar(120)
+  categoria      String  @db.VarChar(60)
+  jornalDiario   Decimal @map("jornal_diario") @db.Decimal(10, 2)
+  activo         Boolean @default(true)
+
+  asistencias AsistenciaJornal[]
+  anticipos   AnticipoTrabajador[]
+
+  @@map("trabajadores")
+}
+
+model AsistenciaJornal {
+  id           String   @id @db.Uuid
+  proyectoId   String   @map("proyecto_id") @db.Uuid
+  trabajadorId String   @map("trabajador_id") @db.Uuid
+  fecha        DateTime @db.Date
+  fraccion     Decimal  @db.Decimal(2, 1)
+  observacion  String?  @db.VarChar(200)
+
+  proyecto   Proyecto   @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+  trabajador Trabajador @relation(fields: [trabajadorId], references: [id], onDelete: Restrict)
+
+  @@unique([proyectoId, trabajadorId, fecha])
+  @@map("asistencia_jornal")
+}
+
+model AnticipoTrabajador {
+  id           String   @id @default(uuid()) @db.Uuid
+  proyectoId   String   @map("proyecto_id") @db.Uuid
+  trabajadorId String   @map("trabajador_id") @db.Uuid
+  fecha        DateTime @db.Date
+  monto        Decimal  @db.Decimal(10, 2)
+  observacion  String?  @db.VarChar(150)
+
+  proyecto   Proyecto   @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+  trabajador Trabajador @relation(fields: [trabajadorId], references: [id], onDelete: Restrict)
+
+  @@map("anticipo_trabajador")
+}
+
+model PlanillaLiquidacion {
+  id           String           @id @default(uuid()) @db.Uuid
+  proyectoId   String           @map("proyecto_id") @db.Uuid
+  periodicidad PeriodicidadPago
+  fechaInicio  DateTime         @map("fecha_inicio") @db.Date
+  fechaFin     DateTime         @map("fecha_fin") @db.Date
+  totalLiquido Decimal          @map("total_liquido") @db.Decimal(14, 2)
+  aprobada     Boolean          @default(false)
+
+  proyecto Proyecto @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+
+  @@map("planilla_liquidacion")
+}
+
+model ContratoDestajo {
+  id                 String   @id @default(uuid()) @db.Uuid
+  proyectoId         String   @map("proyecto_id") @db.Uuid
+  itemId             String   @map("item_id") @db.Uuid
+  contratista        String   @db.VarChar(120)
+  precioPactado      Decimal  @map("precio_pactado") @db.Decimal(12, 2)
+  cantidadContratada Decimal  @map("cantidad_contratada") @db.Decimal(14, 4)
+  pctGarantia        Decimal  @default(5.00) @map("pct_garantia") @db.Decimal(4, 2)
+  fechaInicio        DateTime @map("fecha_inicio") @db.Date
+  fechaFin           DateTime @map("fecha_fin") @db.Date
+
+  proyecto Proyecto        @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+  item     ItemObra        @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  avances  AvanceDestajo[]
+
+  @@map("contrato_destajo")
+}
+
+model AvanceDestajo {
+  id                    String         @id @db.Uuid
+  contratoId            String         @map("contrato_id") @db.Uuid
+  fecha                 DateTime       @db.Date
+  cantidadMedida        Decimal        @map("cantidad_medida") @db.Decimal(14, 4)
+  montoRetenidoGarantia Decimal        @default(0) @map("monto_retenido_garantia") @db.Decimal(12, 2)
+  semaforo              EstadoSemaforo
+  garantiaLiberada      Boolean        @default(false) @map("garantia_liberada")
+
+  contrato ContratoDestajo @relation(fields: [contratoId], references: [id], onDelete: Cascade)
+
+  @@map("avance_destajo")
+}
+
+// ─────────────────────────────────────────────
+// ÉPICA 6 & 7: AVANCE, CIERRE Y PORTAL CLIENTE
+// ─────────────────────────────────────────────
+
+model CertificadoAvance {
+  id                  String   @id @default(uuid()) @db.Uuid
+  proyectoId          String   @map("proyecto_id") @db.Uuid
+  numeroCorrelativo   Int      @map("numero_correlativo")
+  fechaCorte          DateTime @map("fecha_corte") @db.Date
+  montoPeriodo        Decimal  @map("monto_periodo") @db.Decimal(14, 2)
+  porcentajeAcumulado Decimal  @map("porcentaje_acumulado") @db.Decimal(5, 2)
+
+  proyecto Proyecto     @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+  avances  AvanceItem[]
+
+  @@unique([proyectoId, numeroCorrelativo])
+  @@map("certificado_avance")
+}
+
+model AvanceItem {
+  id                String   @id @db.Uuid
+  itemId            String   @map("item_id") @db.Uuid
+  certificadoId     String?  @map("certificado_id") @db.Uuid
+  fecha             DateTime @db.Date
+  cantidadEjecutada Decimal  @map("cantidad_ejecutada") @db.Decimal(14, 4)
+  montoEjecutado    Decimal  @map("monto_ejecutado") @db.Decimal(14, 2)
+
+  item        ItemObra              @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  certificado CertificadoAvance?    @relation(fields: [certificadoId], references: [id], onDelete: SetNull)
+  fotos       EvidenciaFotografica[]
+
+  @@map("avance_item")
+}
+
+model EvidenciaFotografica {
+  id             String   @id @db.Uuid
+  avanceItemId   String   @map("avance_item_id") @db.Uuid
+  cloudinaryUrl  String   @map("cloudinary_url")
+  descripcion    String?  @db.VarChar(200)
+  visibleCliente Boolean  @default(false) @map("visible_cliente")
+  tomadaEn       DateTime @default(now()) @map("tomada_en")
+
+  avanceItem AvanceItem @relation(fields: [avanceItemId], references: [id], onDelete: Cascade)
+
+  @@map("evidencia_fotografica")
+}
+
+model ActaRecepcion {
+  id            String        @id @default(uuid()) @db.Uuid
+  proyectoId    String        @map("proyecto_id") @db.Uuid
+  tipo          TipoRecepcion
+  fechaActa     DateTime      @map("fecha_acta") @db.Date
+  diasGarantia  Int           @default(90) @map("dias_garantia")
+  observaciones Json          @default("[]")
+
+  proyecto Proyecto @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+
+  @@unique([proyectoId, tipo])
+  @@map("acta_recepcion")
+}
+
+model LiquidacionFinal {
+  id               String    @id @default(uuid()) @db.Uuid
+  proyectoId       String    @unique @map("proyecto_id") @db.Uuid
+  montoContratado  Decimal   @map("monto_contratado") @db.Decimal(14, 2)
+  montoAdicionales Decimal   @default(0) @map("monto_adicionales") @db.Decimal(14, 2)
+  montoEjecutado   Decimal   @map("monto_ejecutado") @db.Decimal(14, 2)
+  saldoFinal       Decimal   @map("saldo_final") @db.Decimal(14, 2)
+  aprobadaEn       DateTime? @map("aprobada_en")
+
+  proyecto Proyecto @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+
+  @@map("liquidacion_final")
+}
+
+model EnlaceCliente {
+  id         String    @id @default(uuid()) @db.Uuid
+  proyectoId String    @map("proyecto_id") @db.Uuid
+  tokenHash  String    @unique @map("token_hash")
+  expiraEn   DateTime? @map("expira_en")
+  activo     Boolean   @default(true)
+
+  proyecto Proyecto @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+
+  @@map("enlace_cliente")
 }
