@@ -1,63 +1,50 @@
-import {
-  Injectable,
-  NotFoundException,
-  ConflictException,
-} from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { Cliente } from '@prisma/client';
 import { ClientesRepository } from '../repositories/clientes.repository';
 import { CrearClienteDto } from './dto/crear-cliente.dto';
 import { ActualizarClienteDto } from './dto/actualizar-cliente.dto';
-import { ClienteConInmuebles } from '../common/types/prisma-relations.types';
+import {
+  ClienteAlreadyExistsError,
+  ClienteNotFoundError,
+} from '../common/errors/app.error';
 
 @Injectable()
 export class ClientesService {
   constructor(private readonly clientesRepository: ClientesRepository) {}
 
-  async findAll(): Promise<ClienteConInmuebles[]> {
+  async findAll(): Promise<Cliente[]> {
     return this.clientesRepository.findAll();
   }
 
-  async findById(id: string): Promise<ClienteConInmuebles> {
+  async findById(id: string): Promise<Cliente> {
     const cliente = await this.clientesRepository.findById(id);
     if (!cliente) {
-      throw new NotFoundException(`Cliente con ID ${id} no encontrado`);
+      throw new ClienteNotFoundError(id);
     }
     return cliente;
   }
 
-  async create(
-    createClienteDto: CrearClienteDto,
-  ): Promise<ClienteConInmuebles> {
-    const existente = await this.clientesRepository.findByCi(
-      createClienteDto.ci,
-    );
+  async create(dto: CrearClienteDto): Promise<Cliente> {
+    const existente = await this.clientesRepository.findByNitCi(dto.nitCi);
     if (existente) {
-      throw new ConflictException(
-        `Cliente con CI ${createClienteDto.ci} ya existe`,
-      );
+      throw new ClienteAlreadyExistsError(dto.nitCi);
     }
-    return this.clientesRepository.create(createClienteDto);
+    return this.clientesRepository.create(dto);
   }
 
-  async update(
-    id: string,
-    updateClienteDto: ActualizarClienteDto,
-  ): Promise<ClienteConInmuebles> {
-    await this.findById(id); // verifica si existe
-    if (updateClienteDto.ci) {
-      const existente = await this.clientesRepository.findByCi(
-        updateClienteDto.ci,
-      );
+  async update(id: string, dto: ActualizarClienteDto): Promise<Cliente> {
+    await this.findById(id);
+    if (dto.nitCi) {
+      const existente = await this.clientesRepository.findByNitCi(dto.nitCi);
       if (existente && existente.id !== id) {
-        throw new ConflictException(
-          `Cliente con CI ${updateClienteDto.ci} ya existe`,
-        );
+        throw new ClienteAlreadyExistsError(dto.nitCi);
       }
     }
-    return this.clientesRepository.update(id, updateClienteDto);
+    return this.clientesRepository.update(id, dto);
   }
 
   async delete(id: string): Promise<void> {
-    await this.findById(id); // verifica si existe
+    await this.findById(id);
     await this.clientesRepository.delete(id);
   }
 }

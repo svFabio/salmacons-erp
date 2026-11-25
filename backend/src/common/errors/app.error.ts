@@ -39,6 +39,16 @@ export class ClienteNotFoundError extends AppError {
   }
 }
 
+export class ClienteAlreadyExistsError extends AppError {
+  constructor(nitCi: string) {
+    super(
+      `Cliente con NIT/CI ${nitCi} ya existe`,
+      409,
+      'CLIENTE_ALREADY_EXISTS',
+    );
+  }
+}
+
 export class ProyectoNotFoundError extends AppError {
   constructor(id: string) {
     super(`Proyecto con ID ${id} no encontrado`, 404, 'PROYECTO_NOT_FOUND');

@@ -1,31 +1,37 @@
 import {
+  IsArray,
   IsBoolean,
   IsEnum,
   IsOptional,
   IsString,
+  IsUUID,
+  MaxLength,
   MinLength,
 } from 'class-validator';
 import { RolUsuario } from '@prisma/client';
 
 export class ActualizarUsuarioDto {
-  @IsString()
-  @MinLength(6)
   @IsOptional()
-  password?: string;
-
   @IsString()
-  @IsOptional()
-  nombre?: string;
+  @MinLength(2)
+  @MaxLength(120)
+  nombreCompleto?: string;
 
-  @IsString()
   @IsOptional()
-  apellido?: string;
-
   @IsEnum(RolUsuario)
-  @IsOptional()
   rol?: RolUsuario;
 
-  @IsBoolean()
   @IsOptional()
+  @IsBoolean()
   activo?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(8)
+  password?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsUUID('4', { each: true })
+  proyectoIds?: string[];
 }

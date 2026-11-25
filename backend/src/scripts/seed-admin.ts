@@ -1,14 +1,13 @@
 import { NestFactory } from '@nestjs/core';
+import { INestApplicationContext, Logger } from '@nestjs/common';
+import { RolUsuario } from '@prisma/client';
+import * as bcrypt from 'bcryptjs';
 import { AppModule } from '../app.module';
 import { UsuariosRepository } from '../usuarios/usuarios.repository';
-import * as bcrypt from 'bcryptjs';
-import { Logger } from '@nestjs/common';
-import { RolUsuario } from '@prisma/client';
-import { INestApplicationContext } from '@nestjs/common';
+import { BCRYPT_SALT_ROUNDS } from '../usuarios/usuarios.service';
 
 async function bootstrap(): Promise<void> {
   const logger = new Logger('SeedAdmin');
-
   const adminEmail = process.env.ADMIN_SEED_EMAIL;
   const adminPassword = process.env.ADMIN_SEED_PASSWORD;
 
@@ -32,13 +31,11 @@ async function bootstrap(): Promise<void> {
       return;
     }
 
-    const passwordHash = await bcrypt.hash(adminPassword, 10);
-
+    const passwordHash = await bcrypt.hash(adminPassword, BCRYPT_SALT_ROUNDS);
     await usuariosRepository.create({
       email: adminEmail,
       passwordHash,
-      nombre: 'Super',
-      apellido: 'Admin',
+      nombreCompleto: 'Super Admin',
       rol: RolUsuario.ADMIN,
       activo: true,
     });

@@ -7,26 +7,24 @@ import {
   Param,
   UseGuards,
 } from '@nestjs/common';
+import { RolUsuario } from '@prisma/client';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
-import { RolUsuario } from '@prisma/client';
 import { UsuariosService } from './usuarios.service';
 import { CrearUsuarioDto } from './dto/crear-usuario.dto';
 import { ActualizarUsuarioDto } from './dto/actualizar-usuario.dto';
 import { UsuarioSinPassword } from './usuarios.types';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(RolUsuario.ADMIN)
+@Roles(RolUsuario.ADMIN, RolUsuario.GERENTE)
 @Controller('usuarios')
 export class UsuariosController {
   constructor(private readonly usuariosService: UsuariosService) {}
 
   @Post()
-  create(
-    @Body() crearUsuarioDto: CrearUsuarioDto,
-  ): Promise<UsuarioSinPassword> {
-    return this.usuariosService.create(crearUsuarioDto);
+  create(@Body() dto: CrearUsuarioDto): Promise<UsuarioSinPassword> {
+    return this.usuariosService.create(dto);
   }
 
   @Get()
@@ -42,8 +40,8 @@ export class UsuariosController {
   @Patch(':id')
   update(
     @Param('id') id: string,
-    @Body() actualizarUsuarioDto: ActualizarUsuarioDto,
+    @Body() dto: ActualizarUsuarioDto,
   ): Promise<UsuarioSinPassword> {
-    return this.usuariosService.update(id, actualizarUsuarioDto);
+    return this.usuariosService.update(id, dto);
   }
 }

@@ -7,6 +7,9 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AuthController } from './auth.controller';
 import { LocalStrategy } from './strategies/local.strategy';
 import { JwtStrategy } from './strategies/jwt.strategy';
+import { AppError } from '../common/errors/app.error';
+
+const JWT_EXPIRES_IN = '7d';
 
 @Module({
   imports: [
@@ -17,11 +20,15 @@ import { JwtStrategy } from './strategies/jwt.strategy';
       useFactory: (configService: ConfigService) => {
         const secret = configService.get<string>('JWT_SECRET');
         if (!secret) {
-          throw new Error('JWT_SECRET is not defined');
+          throw new AppError(
+            'JWT_SECRET is not defined',
+            500,
+            'CONFIG_JWT_SECRET_MISSING',
+          );
         }
         return {
           secret,
-          signOptions: { expiresIn: '7d' },
+          signOptions: { expiresIn: JWT_EXPIRES_IN },
         };
       },
       inject: [ConfigService],
