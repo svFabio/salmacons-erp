@@ -1,23 +1,30 @@
+import { Prisma } from '@prisma/client';
 import { AppError } from '../common/errors/app.error';
 
 export const UMBRAL_DESVIO_ALERTA_PCT = 5;
 export const UMBRAL_DESVIO_CRITICO_PCT = 10;
+const ESCALA_KARDEX_DECIMAL = 4;
+const ESCALA_PORCENTAJE = 2;
+const CIEN_PORCIENTO = 100;
 
 export type TipoMovimientoKardex =
   'INGRESO' | 'EGRESO' | 'MERMA' | 'DEVOLUCION' | 'REMANENTE';
 
 export interface MovimientoKardexInput {
-  saldoActual: number;
-  cppActual: number;
+  saldoActual: number | Prisma.Decimal;
+  cppActual: number | Prisma.Decimal;
   tipo: TipoMovimientoKardex;
-  cantidad: number;
-  costoUnitario: number;
+  cantidad: number | Prisma.Decimal;
+  costoUnitario: number | Prisma.Decimal;
 }
 
 export interface MovimientoKardexResult {
   nuevoSaldo: number;
   nuevoCpp: number;
   costoAplicado: number;
+  nuevoSaldoDec: Prisma.Decimal;
+  nuevoCppDec: Prisma.Decimal;
+  costoAplicadoDec: Prisma.Decimal;
 }
 
 export interface DesvioConsumoResult {
@@ -26,19 +33,16 @@ export interface DesvioConsumoResult {
   estado: 'NORMAL' | 'ALERTA' | 'EXCESO_CRITICO';
 }
 
-function round4(value: number): number {
-  return Math.round(value * 10000) / 10000;
-}
-
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
-}
-
-/** Evalúa un movimiento de inventario recalculando el Costo Promedio Ponderado (CPP). */
+/** Evalúa un movimiento de inventario recalculando el Costo Promedio Ponderado (CPP) en precisión Decimal. */
 export function calcularMovimientoKardex(
   input: MovimientoKardexInput,
 ): MovimientoKardexResult {
-  if (input.cantidad <= 0) {
+  const saldoActual = new Prisma.Decimal(input.saldoActual);
+  const cppActual = new Prisma.Decimal(input.cppActual);
+  const cantidad = new Prisma.Decimal(input.cantidad);
+  const costoUnitario = new Prisma.Decimal(input.costoUnitario);
+
+  if (cantidad.lte(0)) {
     throw new AppError(
       'La cantidad del movimiento debe ser mayor a cero',
       400,
@@ -52,36 +56,54 @@ export function calcularMovimientoKardex(
     input.tipo === 'REMANENTE';
 
   if (esEntrada) {
-    if (input.costoUnitario < 0) {
+    if (costoUnitario.lt(0)) {
       throw new AppError(
         'El costo unitario no puede ser negativo',
         400,
         'KARDEX_COSTO_INVALIDO',
       );
     }
-    const nuevoSaldo = round4(input.saldoActual + input.cantidad);
-    const valorTotal =
-      input.saldoActual * input.cppActual +
-      input.cantidad * input.costoUnitario;
-    const nuevoCpp =
-      nuevoSaldo > 0
-        ? round4(valorTotal / nuevoSaldo)
-        : round4(input.costoUnitario);
-    return { nuevoSaldo, nuevoCpp, costoAplicado: round4(input.costoUnitario) };
+    const nuevoSaldoDec = saldoActual
+      .plus(cantidad)
+      .toDecimalPlaces(ESCALA_KARDEX_DECIMAL);
+    const valorTotal = saldoActual
+      .mul(cppActual)
+      .plus(cantidad.mul(costoUnitario));
+    const costoAplicadoDec = costoUnitario.toDecimalPlaces(
+      ESCALA_KARDEX_DECIMAL,
+    );
+    const nuevoCppDec = nuevoSaldoDec.gt(0)
+      ? valorTotal.div(nuevoSaldoDec).toDecimalPlaces(ESCALA_KARDEX_DECIMAL)
+      : costoAplicadoDec;
+    return {
+      nuevoSaldo: nuevoSaldoDec.toNumber(),
+      nuevoCpp: nuevoCppDec.toNumber(),
+      costoAplicado: costoAplicadoDec.toNumber(),
+      nuevoSaldoDec,
+      nuevoCppDec,
+      costoAplicadoDec,
+    };
   }
 
-  if (input.saldoActual < input.cantidad) {
+  if (saldoActual.lt(cantidad)) {
     throw new AppError(
-      `Stock insuficiente en Kardex (disponible: ${input.saldoActual}, solicitado: ${input.cantidad})`,
+      `Stock insuficiente en Kardex (disponible: ${saldoActual.toFixed(2)}, solicitado: ${cantidad.toFixed(2)})`,
       400,
       'KARDEX_STOCK_INSUFICIENTE',
     );
   }
 
+  const nuevoSaldoDec = saldoActual
+    .minus(cantidad)
+    .toDecimalPlaces(ESCALA_KARDEX_DECIMAL);
+  const cppRedondeado = cppActual.toDecimalPlaces(ESCALA_KARDEX_DECIMAL);
   return {
-    nuevoSaldo: round4(input.saldoActual - input.cantidad),
-    nuevoCpp: round4(input.cppActual),
-    costoAplicado: round4(input.cppActual),
+    nuevoSaldo: nuevoSaldoDec.toNumber(),
+    nuevoCpp: cppRedondeado.toNumber(),
+    costoAplicado: cppRedondeado.toNumber(),
+    nuevoSaldoDec,
+    nuevoCppDec: cppRedondeado,
+    costoAplicadoDec: cppRedondeado,
   };
 }
 
@@ -95,18 +117,30 @@ export function evaluarAlertaRop(
 
 /** Evalúa el desvío entre el consumo teórico APU y el consumo real registrado por vales. */
 export function calcularDesvioConsumo(
-  teoricoApu: number,
-  realVales: number,
+  teoricoApu: number | Prisma.Decimal,
+  realVales: number | Prisma.Decimal,
 ): DesvioConsumoResult {
-  const desvioCantidad = round4(realVales - teoricoApu);
-  if (teoricoApu <= 0) {
+  const teoricoDec = new Prisma.Decimal(teoricoApu);
+  const realDec = new Prisma.Decimal(realVales);
+  const desvioDec = realDec
+    .minus(teoricoDec)
+    .toDecimalPlaces(ESCALA_KARDEX_DECIMAL);
+  const desvioCantidad = desvioDec.toNumber();
+
+  if (teoricoDec.lte(0)) {
+    const hayExceso = realDec.gt(0);
     return {
       desvioCantidad,
-      desvioPct: realVales > 0 ? 100 : 0,
-      estado: realVales > 0 ? 'EXCESO_CRITICO' : 'NORMAL',
+      desvioPct: hayExceso ? CIEN_PORCIENTO : 0,
+      estado: hayExceso ? 'EXCESO_CRITICO' : 'NORMAL',
     };
   }
-  const desvioPct = round2((desvioCantidad / teoricoApu) * 100);
+
+  const desvioPct = desvioDec
+    .div(teoricoDec)
+    .mul(CIEN_PORCIENTO)
+    .toDecimalPlaces(ESCALA_PORCENTAJE)
+    .toNumber();
   if (desvioPct > UMBRAL_DESVIO_CRITICO_PCT) {
     return { desvioCantidad, desvioPct, estado: 'EXCESO_CRITICO' };
   }
