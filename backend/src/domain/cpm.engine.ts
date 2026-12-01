@@ -1,4 +1,8 @@
+import { Prisma } from '@prisma/client';
 import { AppError } from '../common/errors/app.error';
+
+export const MIN_DURACION_DIAS = 1;
+export const MIN_OBREROS_CUADRILLA = 1;
 
 export type TipoPrecedenciaCpm = 'FS' | 'SS' | 'FF';
 
@@ -32,14 +36,16 @@ export interface ResultadoCpm {
 
 /** Calcula duración en días enteros en base a volumen, rendimiento por obrero y dotación. */
 export function calcularDuracionPorCuadrilla(
-  volumenNeto: number,
-  rendimientoDiarioPorObrero: number,
+  volumenNeto: number | Prisma.Decimal,
+  rendimientoDiarioPorObrero: number | Prisma.Decimal,
   obrerosAsignados: number,
 ): number {
+  const volDec = new Prisma.Decimal(volumenNeto);
+  const rendDec = new Prisma.Decimal(rendimientoDiarioPorObrero);
   if (
-    volumenNeto < 0 ||
-    rendimientoDiarioPorObrero <= 0 ||
-    obrerosAsignados < 1
+    volDec.lt(0) ||
+    rendDec.lte(0) ||
+    obrerosAsignados < MIN_OBREROS_CUADRILLA
   ) {
     throw new AppError(
       'Parámetros de cuadrilla inválidos para cálculo de duración',
@@ -47,11 +53,31 @@ export function calcularDuracionPorCuadrilla(
       'CPM_CUADRILLA_INVALIDA',
     );
   }
-  if (volumenNeto === 0) {
+  if (volDec.eq(0)) {
     return 0;
   }
-  return Math.ceil(
-    volumenNeto / (rendimientoDiarioPorObrero * obrerosAsignados),
+  return volDec.div(rendDec.mul(obrerosAsignados)).ceil().toNumber();
+}
+
+/** Recalcula la duración mínima entera al modificar el tamaño de la cuadrilla sin partida vinculada. */
+export function calcularDuracionProporcionalObreros(
+  duracionActualDias: number,
+  obrerosActuales: number,
+  obrerosNuevos: number,
+): number {
+  if (
+    obrerosNuevos < MIN_OBREROS_CUADRILLA ||
+    obrerosActuales < MIN_OBREROS_CUADRILLA
+  ) {
+    throw new AppError(
+      'La cantidad de obreros debe ser al menos uno',
+      400,
+      'CPM_CUADRILLA_INVALIDA',
+    );
+  }
+  return Math.max(
+    MIN_DURACION_DIAS,
+    Math.ceil((duracionActualDias * obrerosActuales) / obrerosNuevos),
   );
 }
 
