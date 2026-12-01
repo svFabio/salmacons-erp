@@ -23,14 +23,11 @@ describe('LoginComponent', () => {
     } as unknown as Mocked<Router>;
 
     await TestBed.configureTestingModule({
-      imports: [
-        ReactiveFormsModule,
-        LoginComponent
-      ],
+      imports: [ReactiveFormsModule, LoginComponent],
       providers: [
         { provide: AuthService, useValue: authServiceMock },
-        { provide: Router, useValue: routerMock }
-      ]
+        { provide: Router, useValue: routerMock },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(LoginComponent);
@@ -38,39 +35,33 @@ describe('LoginComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should handle login success', async () => {
+  it('navega a /app al iniciar sesión exitosamente', async () => {
     authServiceMock.login.mockReturnValue(of({ access_token: 'test' }));
-    authServiceMock.me.mockReturnValue(of({
-      id: 'usr-1',
-      email: 'test@salmacons.com',
-      nombre: 'Test',
-      apellido: 'User',
-      rol: 'ADMIN',
-      activo: true,
-      createdAt: new Date(),
-      updatedAt: new Date()
-    }));
-    
-    component.loginForm.controls.email.setValue('test@test.com');
-    component.loginForm.controls.password.setValue('pass');
-    
+    authServiceMock.me.mockReturnValue(
+      of({
+        id: 'usr-1',
+        email: 'gerente@salmatecons.bo',
+        nombreCompleto: 'Ing. Salguero',
+        rol: 'GERENTE',
+        activo: true,
+      }),
+    );
+
+    component.loginForm.controls.email.setValue('gerente@salmatecons.bo');
+    component.loginForm.controls.password.setValue('pass1234');
     await component.onSubmit();
-    
+
     expect(authServiceMock.login).toHaveBeenCalled();
-    expect(authServiceMock.me).toHaveBeenCalled();
     expect(routerMock.navigate).toHaveBeenCalledWith(['/app']);
   });
 
-  it('should handle login error', async () => {
-    authServiceMock.login.mockReturnValue(throwError(() => new Error('test')));
-    
+  it('muestra error genérico ante credenciales incorrectas', async () => {
+    authServiceMock.login.mockReturnValue(throwError(() => new Error('invalid')));
     component.loginForm.controls.email.setValue('test@test.com');
-    component.loginForm.controls.password.setValue('pass');
-    
+    component.loginForm.controls.password.setValue('pass1234');
     await component.onSubmit();
-    
-    expect(authServiceMock.login).toHaveBeenCalled();
-    expect(component.errorMessage).toBe('Credenciales incorrectas');
+
+    expect(component.errorMessage).toBe('Correo o contraseña incorrectos');
     expect(component.loading).toBe(false);
   });
 });

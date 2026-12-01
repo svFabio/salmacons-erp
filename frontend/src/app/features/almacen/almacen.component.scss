@@ -1,0 +1,17 @@
+.alm-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.btn-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}

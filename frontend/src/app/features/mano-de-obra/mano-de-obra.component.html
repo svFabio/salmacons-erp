@@ -1,0 +1,230 @@
+<div class="mo-page">
+  <div class="page-hdr">
+    <div>
+      <h1 class="page-title">Mano de Obra, Asistencia Táctil y Destajo</h1>
+      <p class="page-sub">Jornales offline-first, anticipos, planilla periódica y semáforo físico vs tiempo.</p>
+    </div>
+    <div class="tabs">
+      <button type="button" class="tab" [class.active]="tab === 'ASISTENCIA'" (click)="tab = 'ASISTENCIA'">Asistencia Táctil</button>
+      @if (isGerencial) {
+        <button type="button" class="tab" [class.active]="tab === 'PLANILLA'" (click)="tab = 'PLANILLA'">Planilla</button>
+      }
+      <button type="button" class="tab" [class.active]="tab === 'DESTAJO'" (click)="tab = 'DESTAJO'">Destajo</button>
+    </div>
+  </div>
+
+  @if (tab === 'ASISTENCIA') {
+    <div class="card panel">
+      <div class="panel-hdr">
+        <div class="btn-row">
+          <label class="field-label" for="fas">Fecha de Jornal:</label>
+          <input id="fas" type="date" class="field-input" style="width: 165px;" [(ngModel)]="fechaAsistencia" />
+        </div>
+        <div class="btn-row">
+          @if (isGerencial) {
+            <button type="button" class="btn btn-secondary" (click)="showTrabajadorModal = true">+ Obrero</button>
+          }
+          <button type="button" class="btn btn-primary" (click)="guardarAsistenciaDia()">Guardar Jornada</button>
+        </div>
+      </div>
+
+      <div class="worker-list">
+        @for (t of trabajadores; track t.id) {
+          <div class="worker-row">
+            <div>
+              <strong>{{ t.nombreCompleto }}</strong>
+              <div class="w-sub">CI {{ t.ci }} · {{ t.categoria }} · Bs {{ t.jornalDiario }}/día</div>
+            </div>
+            <div class="touch-group">
+              <button
+                type="button"
+                class="touch-btn btn"
+                [class]="asistencias[t.id] === 1 ? 'btn-primary' : 'btn-secondary'"
+                (click)="marcarFraccion(t.id, 1)"
+              >1.0</button>
+              <button
+                type="button"
+                class="touch-btn btn"
+                [class]="asistencias[t.id] === 0.5 ? 'btn-primary' : 'btn-secondary'"
+                (click)="marcarFraccion(t.id, 0.5)"
+              >0.5</button>
+              <button
+                type="button"
+                class="touch-btn btn"
+                [class]="asistencias[t.id] === 0 ? 'btn-danger' : 'btn-secondary'"
+                (click)="marcarFraccion(t.id, 0)"
+              >0</button>
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+
+    <div class="card panel">
+      <div class="panel-hdr"><strong>Registrar Anticipo / Adelanto</strong></div>
+      <form [formGroup]="anticipoForm" (ngSubmit)="registrarAnticipo()" class="ant-form">
+        <select class="field-select" formControlName="trabajadorId">
+          @for (t of trabajadores; track t.id) {
+            <option [value]="t.id">{{ t.nombreCompleto }}</option>
+          }
+        </select>
+        <input type="number" class="field-input" formControlName="monto" placeholder="Monto Bs" />
+        <input class="field-input" formControlName="observacion" placeholder="Observación" />
+        <button type="submit" class="btn btn-secondary">Registrar Anticipo</button>
+      </form>
+    </div>
+  }
+
+  @if (tab === 'PLANILLA' && isGerencial) {
+    <div class="card panel">
+      <form [formGroup]="planillaForm" (ngSubmit)="generarPlanilla()" class="plan-form">
+        <select class="field-select" formControlName="periodicidad">
+          <option value="SEMANAL">SEMANAL</option>
+          <option value="QUINCENAL">QUINCENAL</option>
+          <option value="MENSUAL">MENSUAL</option>
+        </select>
+        <input type="date" class="field-input" formControlName="fechaInicio" />
+        <input type="date" class="field-input" formControlName="fechaFin" />
+        <button type="submit" class="btn btn-primary">Liquidar Planilla</button>
+      </form>
+
+      @if (planilla) {
+        <table class="salma-table">
+          <thead>
+            <tr>
+              <th>Trabajador</th>
+              <th>Días</th>
+              <th>Jornal</th>
+              <th>Ganado Bruto</th>
+              <th>Anticipos</th>
+              <th>Líquido Pagable</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (l of planilla.lineas; track l.trabajadorId) {
+              <tr>
+                <td>{{ l.nombreCompleto }}</td>
+                <td class="tabular">{{ l.diasTrabajados }}</td>
+                <td class="tabular">Bs {{ l.jornalDiario | number:'1.2-2' }}</td>
+                <td class="tabular">Bs {{ l.ganadoBruto | number:'1.2-2' }}</td>
+                <td class="tabular">Bs {{ l.anticipos | number:'1.2-2' }}</td>
+                <td class="tabular"><strong>Bs {{ l.liquidoPagable | number:'1.2-2' }}</strong></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </div>
+  }
+
+  @if (tab === 'DESTAJO') {
+    <div class="panel-hdr">
+      <strong>Contratos a Destajo y Semáforo de Avance</strong>
+      @if (isGerencial) {
+        <button type="button" class="btn btn-primary" (click)="showContratoModal = true">+ Contrato Destajo</button>
+      }
+    </div>
+
+    <div class="dest-grid">
+      @for (c of contratos; track c.id) {
+        <article class="card panel">
+          <div class="panel-hdr">
+            <div>
+              <strong>{{ c.contratista }}</strong>
+              <div class="w-sub">{{ c.cantidadContratada }} u × Bs {{ c.precioPactado }} · Gar. {{ c.pctGarantia }}%</div>
+            </div>
+            <div class="semaforo" [attr.aria-label]="'Semáforo ' + ultimoSemaforo(c)">
+              <span class="light red" [class.on]="ultimoSemaforo(c) === 'ROJO'"></span>
+              <span class="light amber" [class.on]="ultimoSemaforo(c) === 'AMARILLO'"></span>
+              <span class="light green" [class.on]="ultimoSemaforo(c) === 'VERDE'"></span>
+            </div>
+          </div>
+          <div class="w-sub">Fondo Garantía Retenido: <strong class="tabular">Bs {{ totalGarantiaRetenida(c) | number:'1.2-2' }}</strong></div>
+          <div class="btn-row">
+            <input type="number" class="field-input" style="width: 110px;" placeholder="Cant." [(ngModel)]="cantidadCertificar[c.id]" />
+            <button type="button" class="btn btn-primary" (click)="certificarDestajo(c.id)">Medir Avance</button>
+            @if (isGerencial) {
+              <button type="button" class="btn btn-secondary" (click)="liberarGarantia(c.id)">Liberar Garantía</button>
+            }
+          </div>
+        </article>
+      }
+    </div>
+  }
+
+  @if (showTrabajadorModal) {
+    <div class="modal-backdrop">
+      <div class="modal">
+        <div class="modal-hdr"><span>Nuevo Trabajador</span><button type="button" class="btn btn-secondary" (click)="showTrabajadorModal = false">Cerrar</button></div>
+        <form [formGroup]="trabajadorForm" (ngSubmit)="crearTrabajador()">
+          <div class="modal-body">
+            <div class="two-col">
+              <div class="field">
+                <label class="field-label" for="tr-ci">Cédula de Identidad *</label>
+                <input id="tr-ci" class="field-input" formControlName="ci" placeholder="Ej. 7845123" />
+              </div>
+              <div class="field">
+                <label class="field-label" for="tr-cat">Categoría *</label>
+                <input id="tr-cat" class="field-input" formControlName="categoria" placeholder="Maestro, Ayudante..." />
+              </div>
+            </div>
+            <div class="field">
+              <label class="field-label" for="tr-nom">Nombre Completo *</label>
+              <input id="tr-nom" class="field-input" formControlName="nombreCompleto" placeholder="Ej. Juan Pérez Mamani" />
+            </div>
+            <div class="field">
+              <label class="field-label" for="tr-jor">Jornal Diario (Bs) *</label>
+              <input id="tr-jor" type="number" class="field-input" formControlName="jornalDiario" placeholder="Ej. 180" />
+            </div>
+          </div>
+          <div class="modal-ftr">
+            <button type="button" class="btn btn-secondary" (click)="showTrabajadorModal = false">Cancelar</button>
+            <button type="submit" class="btn btn-primary">Guardar Obrero</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+
+  @if (showContratoModal) {
+    <div class="modal-backdrop">
+      <div class="modal">
+        <div class="modal-hdr"><span>Nuevo Contrato a Destajo</span><button type="button" class="btn btn-secondary" (click)="showContratoModal = false">Cerrar</button></div>
+        <form [formGroup]="contratoForm" (ngSubmit)="crearContratoDestajo()">
+          <div class="modal-body">
+            <div class="field">
+              <label class="field-label" for="ct-item">Partida contratada *</label>
+              <select id="ct-item" class="field-select" formControlName="itemId">
+                @for (it of itemsObra; track it.id) {
+                  <option [value]="it.id">{{ it.codigo }} · {{ it.descripcion }}</option>
+                }
+              </select>
+            </div>
+            <div class="field">
+              <label class="field-label" for="ct-nom">Nombre del Contratista *</label>
+              <input id="ct-nom" class="field-input" formControlName="contratista" placeholder="Ej. Cuadrilla Constructora Sur" />
+            </div>
+            <div class="two-col">
+              <div class="field">
+                <label class="field-label" for="ct-pre">Precio Pactado (Bs) *</label>
+                <input id="ct-pre" type="number" class="field-input" formControlName="precioPactado" placeholder="Ej. 45" />
+              </div>
+              <div class="field">
+                <label class="field-label" for="ct-can">Cantidad Contratada *</label>
+                <input id="ct-can" type="number" class="field-input" formControlName="cantidadContratada" placeholder="Ej. 100" />
+              </div>
+            </div>
+            <div class="field">
+              <label class="field-label" for="ct-gar">% Retención de Garantía</label>
+              <input id="ct-gar" type="number" class="field-input" formControlName="pctGarantia" placeholder="Ej. 5" />
+            </div>
+          </div>
+          <div class="modal-ftr">
+            <button type="button" class="btn btn-secondary" (click)="showContratoModal = false">Cancelar</button>
+            <button type="submit" class="btn btn-primary">Crear Contrato</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+</div>

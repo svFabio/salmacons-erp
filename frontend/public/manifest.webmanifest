@@ -1,0 +1,9 @@
+{
+  "name": "SALMATECONS — Control de Obras Civiles",
+  "short_name": "SALMATECONS",
+  "theme_color": "#09090B",
+  "background_color": "#FAFAFA",
+  "display": "standalone",
+  "scope": "/",
+  "start_url": "/login"
+}

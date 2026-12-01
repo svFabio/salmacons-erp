@@ -1,0 +1,122 @@
+<div class="av-page">
+  <div class="page-hdr">
+    <div>
+      <h1 class="page-title">Avance Físico, Certificados y Cierre de Obra</h1>
+      <p class="page-sub">Tope contractual anti sobre-ejecución, certificados acumulativos y recepción legal.</p>
+    </div>
+    <div class="tabs">
+      <button type="button" class="tab" [class.active]="tab === 'AVANCE'" (click)="tab = 'AVANCE'">Avance y Fotos</button>
+      @if (isGerencial) {
+        <button type="button" class="tab" [class.active]="tab === 'CERTIFICADOS'" (click)="tab = 'CERTIFICADOS'">Certificados</button>
+        <button type="button" class="tab" [class.active]="tab === 'CIERRE'" (click)="tab = 'CIERRE'">Actas & Liquidación</button>
+      }
+    </div>
+  </div>
+
+  @if (tab === 'AVANCE') {
+    <div class="card panel">
+      <div class="panel-hdr"><strong>Registro de Medición Física en Campo</strong></div>
+      <form [formGroup]="avanceForm" (ngSubmit)="registrarAvance()" class="av-form">
+        <div class="field">
+          <label class="field-label" for="itSel">Partida Constructiva</label>
+          <select id="itSel" class="field-select" formControlName="itemId">
+            @for (it of itemsObra; track it.id) {
+              <option [value]="it.id">{{ it.codigo }} · {{ it.descripcion }} (Tope: {{ it.volumenNeto }} {{ it.unidad }})</option>
+            }
+          </select>
+        </div>
+        <div class="field">
+          <label class="field-label" for="qty">Cantidad Ejecutada</label>
+          <input id="qty" type="number" step="0.01" class="field-input" formControlName="cantidadEjecutada" />
+        </div>
+        <div class="field">
+          <label class="field-label" for="furl">URL Evidencia Fotográfica</label>
+          <input id="furl" class="field-input" formControlName="fotoUrl" />
+        </div>
+        <div class="field">
+          <label class="field-label" for="fdesc">Descripción Técnica</label>
+          <input id="fdesc" class="field-input" formControlName="fotoDesc" />
+        </div>
+        <label class="inline-check">
+          <input type="checkbox" formControlName="visibleCliente" />
+          <span>Publicar fotografía en Portal del Cliente</span>
+        </label>
+        <button type="submit" class="btn btn-primary">Registrar Avance Físico</button>
+      </form>
+    </div>
+  }
+
+  @if (tab === 'CERTIFICADOS' && isGerencial) {
+    <div class="card panel">
+      <div class="panel-hdr">
+        <div class="btn-row">
+          <label class="field-label" for="fcorte">Fecha de Corte:</label>
+          <input id="fcorte" type="date" class="field-input" style="width: 170px;" [(ngModel)]="fechaCorte" />
+        </div>
+        <button type="button" class="btn btn-primary" (click)="emitirCertificado()">Emitir Certificado de Avance</button>
+      </div>
+
+      @if (certificado) {
+        <div class="cert-sheet">
+          <h3>Certificado N° {{ certificado.numeroCertificado }}</h3>
+          <p class="w-sub">Corte: {{ certificado.fechaCorte | date:'mediumDate' }}</p>
+          <div class="kpi-grid" style="margin-top: 12px;">
+            <div class="kpi-card">
+              <div class="kpi-label">Monto del Período</div>
+              <div class="kpi-val tabular">Bs {{ certificado.montoPeriodo | number:'1.2-2' }}</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">% Acumulado Obra</div>
+              <div class="kpi-val tabular">{{ certificado.porcentajeAcumulado | number:'1.2-2' }}%</div>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  }
+
+  @if (tab === 'CIERRE' && isGerencial) {
+    <div class="split-2">
+      <section class="card panel">
+        <div class="panel-hdr">
+          <strong>Actas de Recepción (Provisional / Definitiva)</strong>
+          <button type="button" class="btn btn-secondary" (click)="agregarObservacion()">+ Observación</button>
+        </div>
+        <div class="two-col">
+          <select class="field-select" [(ngModel)]="tipoActa">
+            <option value="PROVISIONAL">PROVISIONAL (Pasa a Garantía)</option>
+            <option value="DEFINITIVA">DEFINITIVA (Cierre Contractual)</option>
+          </select>
+          <input type="number" class="field-input" [(ngModel)]="diasGarantia" placeholder="Días Garantía" />
+        </div>
+        @for (o of observaciones; track $index) {
+          <div class="obs-row">
+            <input class="field-input" [(ngModel)]="o.descripcion" />
+            <label class="inline-check">
+              <input type="checkbox" [(ngModel)]="o.subsanada" />
+              <span>Subsanada</span>
+            </label>
+          </div>
+        }
+        <button type="button" class="btn btn-primary" (click)="registrarActa()">Firmar Acta {{ tipoActa }}</button>
+      </section>
+
+      <section class="card panel">
+        <div class="panel-hdr">
+          <strong>Liquidación Final de Obra</strong>
+          <button type="button" class="btn btn-primary" (click)="generarLiquidacionFinal()">Calcular Liquidación</button>
+        </div>
+        @if (liquidacion) {
+          <div class="liq-list">
+            <div class="liq-row"><span>Presupuesto Contratado</span><strong class="tabular">Bs {{ liquidacion.montoContratado | number:'1.2-2' }}</strong></div>
+            <div class="liq-row"><span>Órdenes de Cambio Aprobadas</span><strong class="tabular">+ Bs {{ liquidacion.montoAdicionales | number:'1.2-2' }}</strong></div>
+            <div class="liq-row"><span>Total Ejecutado Certificado</span><strong class="tabular">- Bs {{ liquidacion.montoEjecutado | number:'1.2-2' }}</strong></div>
+            <div class="liq-row grand"><span>Saldo Económico Final</span><strong class="tabular">Bs {{ liquidacion.saldoFinal | number:'1.2-2' }}</strong></div>
+          </div>
+        } @else {
+          <p class="w-sub">Requiere Acta de Recepción Definitiva con todas las observaciones subsanadas.</p>
+        }
+      </section>
+    </div>
+  }
+</div>
