@@ -1,37 +1,59 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma, Usuario } from '@prisma/client';
+import { Prisma, RolUsuario } from '@prisma/client';
+import * as bcrypt from 'bcryptjs';
 import { UsuariosRepository } from './usuarios.repository';
 import { CrearUsuarioDto } from './dto/crear-usuario.dto';
 import { ActualizarUsuarioDto } from './dto/actualizar-usuario.dto';
-import { sinPassword, UsuarioSinPassword } from './usuarios.types';
 import {
-  UsuarioNotFoundError,
+  sinPassword,
+  UsuarioConAsignaciones,
+  UsuarioSinPassword,
+} from './usuarios.types';
+import {
+  AppError,
   UsuarioAlreadyExistsError,
+  UsuarioNotFoundError,
 } from '../common/errors/app.error';
-import * as bcrypt from 'bcryptjs';
+
+export const BCRYPT_SALT_ROUNDS = 10;
 
 @Injectable()
 export class UsuariosService {
   constructor(private readonly usuariosRepository: UsuariosRepository) {}
 
-  async create(crearUsuarioDto: CrearUsuarioDto): Promise<UsuarioSinPassword> {
-    const existing = await this.usuariosRepository.findByEmail(
-      crearUsuarioDto.email,
-    );
+  private validarAsignacionDeCampo(
+    rol: RolUsuario,
+    proyectoIds?: string[],
+  ): void {
+    const esRolDeCampo =
+      rol === RolUsuario.CAPATAZ || rol === RolUsuario.ALMACENERO;
+    if (esRolDeCampo && (!proyectoIds || proyectoIds.length === 0)) {
+      throw new AppError(
+        'Debe asignar al menos un frente de obra para este rol',
+        400,
+        'OBRA_ASIGNACION_REQUERIDA',
+      );
+    }
+  }
+
+  async create(dto: CrearUsuarioDto): Promise<UsuarioSinPassword> {
+    const existing = await this.usuariosRepository.findByEmail(dto.email);
     if (existing) {
-      throw new UsuarioAlreadyExistsError(crearUsuarioDto.email);
+      throw new UsuarioAlreadyExistsError(dto.email);
     }
 
-    const salt = await bcrypt.genSalt(10);
-    const passwordHash = await bcrypt.hash(crearUsuarioDto.password, salt);
+    this.validarAsignacionDeCampo(dto.rol, dto.proyectoIds);
 
-    const usuario = await this.usuariosRepository.create({
-      email: crearUsuarioDto.email,
-      nombre: crearUsuarioDto.nombre,
-      apellido: crearUsuarioDto.apellido,
-      rol: crearUsuarioDto.rol,
-      passwordHash,
-    });
+    const passwordHash = await bcrypt.hash(dto.password, BCRYPT_SALT_ROUNDS);
+    const usuario = await this.usuariosRepository.create(
+      {
+        email: dto.email,
+        nombreCompleto: dto.nombreCompleto,
+        rol: dto.rol,
+        passwordHash,
+      },
+      dto.proyectoIds ?? [],
+    );
 
     return sinPassword(usuario);
   }
@@ -43,35 +65,65 @@ export class UsuariosService {
 
   async findById(id: string): Promise<UsuarioSinPassword> {
     const usuario = await this.usuariosRepository.findById(id);
-    if (!usuario) throw new UsuarioNotFoundError(id);
+    if (!usuario) {
+      throw new UsuarioNotFoundError(id);
+    }
     return sinPassword(usuario);
   }
 
-  async findByEmailForAuth(email: string): Promise<Usuario | null> {
+  async findByEmailForAuth(
+    email: string,
+  ): Promise<UsuarioConAsignaciones | null> {
     return this.usuariosRepository.findByEmail(email);
   }
 
   async update(
     id: string,
-    actualizarUsuarioDto: ActualizarUsuarioDto,
+    dto: ActualizarUsuarioDto,
   ): Promise<UsuarioSinPassword> {
-    await this.findById(id);
-
-    let passwordHash: string | undefined;
-    if (actualizarUsuarioDto.password) {
-      const salt = await bcrypt.genSalt(10);
-      passwordHash = await bcrypt.hash(actualizarUsuarioDto.password, salt);
+    const actual = await this.usuariosRepository.findById(id);
+    if (!actual) {
+      throw new UsuarioNotFoundError(id);
     }
 
+    const rolFinal = dto.rol ?? actual.rol;
+    if (dto.proyectoIds !== undefined || dto.rol !== undefined) {
+      const proyectosFinal =
+        dto.proyectoIds ?? actual.asignaciones?.map((a) => a.proyectoId);
+      this.validarAsignacionDeCampo(rolFinal, proyectosFinal);
+    }
+
+    const passwordHash = dto.password
+      ? await bcrypt.hash(dto.password, BCRYPT_SALT_ROUNDS)
+      : undefined;
     const dataToUpdate: Prisma.UsuarioUpdateInput = {
-      nombre: actualizarUsuarioDto.nombre,
-      apellido: actualizarUsuarioDto.apellido,
-      rol: actualizarUsuarioDto.rol,
-      activo: actualizarUsuarioDto.activo,
+      nombreCompleto: dto.nombreCompleto,
+      rol: dto.rol,
+      activo: dto.activo,
       passwordHash,
     };
 
-    const updated = await this.usuariosRepository.update(id, dataToUpdate);
+    const updated = await this.usuariosRepository.update(
+      id,
+      dataToUpdate,
+      dto.proyectoIds,
+    );
     return sinPassword(updated);
+  }
+
+  async registrarIntentoFallido(
+    id: string,
+    intentos: number,
+    bloqueadoHasta: Date | null,
+  ): Promise<void> {
+    await this.usuariosRepository.registrarIntentoFallido(
+      id,
+      intentos,
+      bloqueadoHasta,
+    );
+  }
+
+  async reiniciarIntentos(id: string): Promise<void> {
+    await this.usuariosRepository.reiniciarIntentos(id);
   }
 }

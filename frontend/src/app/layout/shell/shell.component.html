@@ -1,100 +1,91 @@
-<div class="salma-app">
-  <aside class="salma-sidebar">
-    <div class="sidebar-header">
-      <div class="logo">
-        <img [src]="brand.logoPath" [alt]="brand.name + ' Logo'" class="logo-icon" />
-        <span class="logo-text">{{ brand.name }}</span>
-      </div>
-      <div class="user-role-badge">{{ role }}</div>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <img src="/salmacons-icon.png" alt="SALMATECONS" style="width: 24px; height: 24px; border-radius: 5px; object-fit: contain;" />
+      <span>SALMATECONS</span>
     </div>
 
-    <nav class="sidebar-nav">
-      <!-- ADMIN: todas las épicas -->
-      @if (role === 'ADMIN') {
-        <div class="nav-section">
-          <ul>
-            <li><a routerLink="/app/inicio" routerLinkActive="active">Inicio</a></li>
-            <li>
-              <a
-                routerLink="/app/directorio"
-                routerLinkActive="active"
-                [routerLinkActiveOptions]="{ exact: false }"
-                >Directorio</a
-              >
-            </li>
-          </ul>
-        </div>
-        <div class="nav-section">
-          <p class="nav-section-label">Trámites</p>
-          <ul>
-            <li><a routerLink="/app/tramites" routerLinkActive="active">Seguimiento</a></li>
-            <li><a routerLink="/app/legal" routerLinkActive="active">Gestión Legal</a></li>
-            <li><a routerLink="/app/tecnica" routerLinkActive="active">Gestión Técnica</a></li>
-          </ul>
-        </div>
-        <div class="nav-section">
-          <p class="nav-section-label">Sistema</p>
-          <ul>
-            <li><a routerLink="/app/usuarios" routerLinkActive="active">Usuarios</a></li>
-          </ul>
-        </div>
+    <select
+      class="proj-select"
+      [value]="selectedProyectoId"
+      (change)="onProyectoSelect($event)"
+      aria-label="Seleccionar obra"
+    >
+      @if (proyectos.length === 0) {
+        <option value="">Sin obras activas</option>
+      }
+      @for (p of proyectos; track p.id) {
+        <option [value]="p.id">{{ p.nombre }}</option>
+      }
+    </select>
+
+    <nav class="nav-list">
+      <a routerLink="/app/proyectos" routerLinkActive="active" class="nav-item">
+        {{ isGerencial ? 'Proyectos' : 'Frente Asignado' }}
+      </a>
+
+      @if (isGerencial) {
+        <a routerLink="/app/presupuestos" routerLinkActive="active" class="nav-item">Presupuestos y Costos</a>
+        <a routerLink="/app/cronograma" routerLinkActive="active" class="nav-item">Cronograma de Obra</a>
       }
 
-      <!-- ABOGADO: épica 2 -->
-      @if (role === 'ABOGADO') {
-        <div class="nav-section">
-          <ul>
-            <li><a routerLink="/app/inicio" routerLinkActive="active">Inicio</a></li>
-            <li>
-              <a routerLink="/app/directorio" routerLinkActive="active">Directorio Asignado</a>
-            </li>
-            <li><a routerLink="/app/legal" routerLinkActive="active">Gestión Legal</a></li>
-            <li><a routerLink="/app/tramites" routerLinkActive="active">Trámites Legales</a></li>
-          </ul>
-        </div>
+      @if (isGerencial || role === 'ALMACENERO') {
+        <a routerLink="/app/almacen" routerLinkActive="active" class="nav-item">Almacén y Kardex</a>
       }
 
-      <!-- ARQUITECTO: épica 3 -->
-      @if (role === 'ARQUITECTO') {
-        <div class="nav-section">
-          <ul>
-            <li><a routerLink="/app/inicio" routerLinkActive="active">Inicio</a></li>
-            <li>
-              <a routerLink="/app/directorio" routerLinkActive="active">Directorio Asignado</a>
-            </li>
-            <li><a routerLink="/app/tecnica" routerLinkActive="active">Gestión Técnica</a></li>
-            <li><a routerLink="/app/tramites" routerLinkActive="active">Trámites Técnicos</a></li>
-          </ul>
-        </div>
+      @if (isGerencial || role === 'CAPATAZ') {
+        <a routerLink="/app/mano-de-obra" routerLinkActive="active" class="nav-item">Mano de Obra</a>
+        <a routerLink="/app/avance-cierre" routerLinkActive="active" class="nav-item">
+          {{ isGerencial ? 'Avance y Cierre' : 'Avance y Fotos' }}
+        </a>
       }
 
-      <!-- CLIENTE: épica 5 — solo lectura -->
-      @if (role === 'CLIENTE') {
-        <div class="nav-section">
-          <ul>
-            <li><a routerLink="/app/inicio" routerLinkActive="active">Inicio</a></li>
-            <li><a routerLink="/app/inmuebles" routerLinkActive="active">Mis Inmuebles</a></li>
-          </ul>
-        </div>
+      @if (isGerencial) {
+        <a routerLink="/app/gerencia" routerLinkActive="active" class="nav-item">Panel Gerencial</a>
+        <a routerLink="/app/usuarios" routerLinkActive="active" class="nav-item">Usuarios y Permisos</a>
       }
+
+      <a routerLink="/app/sincronizacion" routerLinkActive="active" class="nav-item">Sincronización</a>
     </nav>
 
     <div class="sidebar-footer">
-      <button class="logout-btn" (click)="logout()">Cerrar sesión</button>
+      <div class="rls-tag">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        </svg>
+        <span>{{ roleLabel }}</span>
+      </div>
+      <button type="button" class="btn btn-secondary logout-btn" (click)="logout()">Cerrar sesión</button>
     </div>
   </aside>
 
-  <div class="salma-main-wrapper">
-    <header class="salma-topbar">
-      <span class="page-title">Panel de Control</span>
-      <div class="user-profile">
-        <div class="avatar"></div>
+  <div class="main">
+    <header class="topbar">
+      <div class="crumb">SALMATECONS · <strong>Gestión Integral de Obras</strong></div>
+      <div class="top-right">
+        <a routerLink="/app/sincronizacion" class="status-pill">
+          @if (outbox.isOnline$ | async) {
+            <span class="dot-green"></span>
+            <span>En línea · {{ (pendingCount$ | async) ?? 0 }} pend.</span>
+          } @else {
+            <span class="dot-amber"></span>
+            <span>Sin conexión · {{ (pendingCount$ | async) ?? 0 }} pend.</span>
+          }
+        </a>
+        <div class="avatar">{{ initials }}</div>
       </div>
     </header>
-    <main class="salma-content">
-      <div class="content-container">
-        <router-outlet></router-outlet>
-      </div>
+
+    <main class="content">
+      <router-outlet></router-outlet>
     </main>
+
+    <div class="toast-stack">
+      @for (msg of (toast.messages$ | async) ?? []; track msg.id) {
+        <div class="toast" [class.toast-err]="msg.kind === 'error'">
+          <span>{{ msg.text }}</span>
+        </div>
+      }
+    </div>
   </div>
 </div>

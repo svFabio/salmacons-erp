@@ -1,0 +1,180 @@
+<div class="alm-page">
+  <div class="page-hdr">
+    <div>
+      <h1 class="page-title">Almacén y Control de Materiales</h1>
+      <p class="page-sub">Registro de ingresos, salidas, costo promedio ponderado y control contra presupuesto.</p>
+    </div>
+    <div class="btn-row">
+      <button type="button" class="btn btn-secondary" (click)="abrirModal('INGRESO')">+ Ingreso</button>
+      <button type="button" class="btn btn-primary" (click)="abrirModal('EGRESO')">+ Vale Egreso</button>
+      <button type="button" class="btn btn-secondary" (click)="abrirModal('MERMA')">Merma / Remanente</button>
+    </div>
+  </div>
+
+  @if (!proyectoId) {
+    <div class="banner banner-info">
+      No hay ninguna obra seleccionada. Creá o seleccioná una obra en <strong>Proyectos</strong> para gestionar su almacén.
+    </div>
+  }
+
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">Materiales en Kardex</div>
+      <div class="kpi-val tabular">{{ kardex.length }}</div>
+      <div class="kpi-sub">Ítems con historial en obra</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Valor del Inventario</div>
+      <div class="kpi-val tabular">Bs {{ valorInventario | number:'1.2-2' }}</div>
+      <div class="kpi-sub">Valorización promedio ponderada</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Alertas de Stock Mínimo</div>
+      <div class="kpi-val tabular" [style.color]="alertasRopCount > 0 ? 'var(--c-danger)' : 'inherit'">
+        {{ alertasRopCount }}
+      </div>
+      <div class="kpi-sub">Saldo ≤ Stock Mínimo</div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button type="button" class="tab" [class.active]="tab === 'KARDEX'" (click)="tab = 'KARDEX'">Kardex Valorizado</button>
+    <button type="button" class="tab" [class.active]="tab === 'PLAN_VS_REAL'" (click)="tab = 'PLAN_VS_REAL'">Planificado vs Real</button>
+  </div>
+
+  @if (tab === 'KARDEX') {
+    <div class="card">
+      <table class="salma-table">
+        <thead>
+          <tr>
+            <th>Código</th>
+            <th>Material</th>
+            <th>Saldo</th>
+            <th>Costo Promedio</th>
+            <th>Valor Total</th>
+            <th>Estado de Stock</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (k of kardex; track k.kardexId) {
+            <tr>
+              <td><code>{{ k.codigo }}</code></td>
+              <td>{{ k.descripcion }} ({{ k.unidad }})</td>
+              <td class="tabular">{{ k.saldoCantidad | number:'1.2-2' }}</td>
+              <td class="tabular">Bs {{ k.cppActual | number:'1.2-2' }}</td>
+              <td class="tabular">Bs {{ k.valorTotal | number:'1.2-2' }}</td>
+              <td>
+                <span class="badge" [class]="k.alertaRop ? 'b-red' : 'b-green'">
+                  {{ k.alertaRop ? 'REPONER STOCK' : 'ÓPTIMO' }}
+                </span>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="6" style="text-align: center; color: var(--c-ink-muted);">Sin movimientos en almacén.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <div class="card">
+      <table class="salma-table">
+        <thead>
+          <tr>
+            <th>Material</th>
+            <th>Teórico APU</th>
+            <th>Real Vales</th>
+            <th>Desvío</th>
+            <th>Semáforo</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (c of comparativo; track c.insumoId) {
+            <tr>
+              <td>{{ c.codigo }} · {{ c.descripcion }}</td>
+              <td class="tabular">{{ c.teoricoApu | number:'1.2-2' }} {{ c.unidad }}</td>
+              <td class="tabular">{{ c.realVales | number:'1.2-2' }} {{ c.unidad }}</td>
+              <td class="tabular">{{ c.desvioPct | number:'1.1-1' }}%</td>
+              <td>
+                <span
+                  class="badge"
+                  [class]="c.estado === 'EXCESO_CRITICO' ? 'b-red' : c.estado === 'ALERTA' ? 'b-amber' : 'b-green'"
+                >
+                  {{ c.estado }}
+                </span>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  @if (showMovModal) {
+    <div class="modal-backdrop">
+      <div class="modal">
+        <div class="modal-hdr"><span>Registrar Movimiento de Almacén</span><button type="button" class="btn btn-secondary" (click)="showMovModal = false">Cerrar</button></div>
+        <form [formGroup]="movForm" (ngSubmit)="registrarMovimiento()">
+          <div class="modal-body">
+            <div class="field">
+              <label class="field-label" for="mov-tipo">Tipo de movimiento *</label>
+              <select id="mov-tipo" class="field-select" formControlName="tipo">
+                <option value="INGRESO">Ingreso (Compra / Remisión)</option>
+                <option value="EGRESO">Egreso (Vale a Partida)</option>
+                <option value="MERMA">Merma (Desperdicio)</option>
+                <option value="DEVOLUCION">Devolución</option>
+                <option value="REMANENTE">Remanente (De otra obra)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label class="field-label" for="mov-ins">Material *</label>
+              <select id="mov-ins" class="field-select" formControlName="insumoId">
+                @if (insumos.length === 0) {
+                  <option value="">-- No hay materiales en catálogo (crealos en Presupuestos &gt; Insumos) --</option>
+                }
+                @for (ins of insumos; track ins.id) {
+                  <option [value]="ins.id">{{ ins.codigo }} · {{ ins.descripcion }} ({{ ins.unidad }})</option>
+                }
+              </select>
+            </div>
+            @if (movForm.controls.tipo.value === 'EGRESO') {
+              <div class="field">
+                <label class="field-label" for="mov-item">Partida de obra destino *</label>
+                <select id="mov-item" class="field-select" formControlName="itemId">
+                  <option value="">{{ itemsObra.length === 0 ? '-- No hay partidas cargadas en esta obra --' : '-- Seleccioná una partida --' }}</option>
+                  @for (it of itemsObra; track it.id) {
+                    <option [value]="it.id">{{ it.codigo }} · {{ it.descripcion }}</option>
+                  }
+                </select>
+              </div>
+            }
+            <div class="two-col">
+              <div class="field">
+                <label class="field-label" for="mov-cant">Cantidad *</label>
+                <input id="mov-cant" type="number" step="0.01" min="0.01" class="field-input" formControlName="cantidad" placeholder="Ej. 10" />
+              </div>
+              <div class="field">
+                <label class="field-label" for="mov-costo">Costo Unitario (Bs)</label>
+                <input id="mov-costo" type="number" step="0.01" min="0" class="field-input" formControlName="costoUnitario" placeholder="Ej. 62.50" />
+              </div>
+            </div>
+            @if (movForm.controls.tipo.value === 'INGRESO') {
+              <div class="banner banner-info">Nuevo costo promedio estimado: <strong>Bs {{ previewNuevoCpp | number:'1.2-2' }}</strong></div>
+            }
+            <div class="field">
+              <label class="field-label" for="mov-rem">Nro. Remisión / Factura</label>
+              <input id="mov-rem" class="field-input" formControlName="nroRemision" placeholder="Ej. REM-00145" />
+            </div>
+            <div class="field">
+              <label class="field-label" for="mov-mot">Observación o motivo</label>
+              <input id="mov-mot" class="field-input" formControlName="motivo" placeholder="Detalle opcional del movimiento" />
+            </div>
+          </div>
+          <div class="modal-ftr">
+            <button type="button" class="btn btn-secondary" (click)="showMovModal = false">Cancelar</button>
+            <button type="submit" class="btn btn-primary" [disabled]="saving">Confirmar Movimiento</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+</div>

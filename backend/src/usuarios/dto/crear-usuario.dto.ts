@@ -1,31 +1,34 @@
 import {
+  IsArray,
   IsEmail,
   IsEnum,
-  IsNotEmpty,
   IsOptional,
   IsString,
+  IsUUID,
+  MaxLength,
   MinLength,
 } from 'class-validator';
 import { RolUsuario } from '@prisma/client';
 
 export class CrearUsuarioDto {
-  @IsEmail()
-  email: string;
+  @IsEmail({}, { message: 'Ingrese un correo electrónico válido' })
+  @MaxLength(120)
+  email!: string;
 
   @IsString()
-  @IsNotEmpty()
-  @MinLength(6)
-  password: string;
+  @MinLength(8, { message: 'La contraseña debe tener al menos 8 caracteres' })
+  password!: string;
 
   @IsString()
-  @IsNotEmpty()
-  nombre: string;
-
-  @IsString()
-  @IsNotEmpty()
-  apellido: string;
+  @MinLength(2)
+  @MaxLength(120)
+  nombreCompleto!: string;
 
   @IsEnum(RolUsuario)
+  rol!: RolUsuario;
+
   @IsOptional()
-  rol?: RolUsuario;
+  @IsArray()
+  @IsUUID('4', { each: true })
+  proyectoIds?: string[];
 }

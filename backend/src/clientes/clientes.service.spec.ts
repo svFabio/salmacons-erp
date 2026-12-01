@@ -1,57 +1,62 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ClientesService } from './clientes.service';
 import { ClientesRepository } from '../repositories/clientes.repository';
-import { NotFoundException, ConflictException } from '@nestjs/common';
-
-const mockClientesRepository = {
-  findAll: jest.fn(),
-  findById: jest.fn(),
-  findByCi: jest.fn(),
-  create: jest.fn(),
-  update: jest.fn(),
-  delete: jest.fn(),
-};
+import {
+  ClienteAlreadyExistsError,
+  ClienteNotFoundError,
+} from '../common/errors/app.error';
 
 describe('ClientesService', () => {
   let service: ClientesService;
+  const mockRepo = {
+    findAll: jest.fn(),
+    findById: jest.fn(),
+    findByNitCi: jest.fn(),
+    create: jest.fn(),
+    update: jest.fn(),
+    delete: jest.fn(),
+  };
 
   beforeEach(async () => {
+    jest.clearAllMocks();
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ClientesService,
-        { provide: ClientesRepository, useValue: mockClientesRepository },
+        { provide: ClientesRepository, useValue: mockRepo },
       ],
     }).compile();
-
     service = module.get<ClientesService>(ClientesService);
   });
 
-  afterEach(() => {
-    jest.clearAllMocks();
+  it('crea cliente cuando nitCi es único', async () => {
+    mockRepo.findByNitCi.mockResolvedValue(null);
+    mockRepo.create.mockResolvedValue({
+      id: 'c-1',
+      razonSocial: 'Familia Mendoza',
+      nitCi: '5544332',
+      telefono: '70712345',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const res = await service.create({
+      razonSocial: 'Familia Mendoza',
+      nitCi: '5544332',
+      telefono: '70712345',
+    });
+    expect(res.razonSocial).toBe('Familia Mendoza');
   });
 
-  it('should return all clientes', async () => {
-    mockClientesRepository.findAll.mockResolvedValue([]);
-    expect(await service.findAll()).toEqual([]);
-  });
-
-  it('findById should throw NotFoundException if not found', async () => {
-    mockClientesRepository.findById.mockResolvedValue(null);
-    await expect(service.findById('1')).rejects.toThrow(NotFoundException);
-  });
-
-  it('create should throw ConflictException if ci exists', async () => {
-    mockClientesRepository.findByCi.mockResolvedValue({ id: '2', ci: '123' });
+  it('lanza ClienteAlreadyExistsError si nitCi ya existe', async () => {
+    mockRepo.findByNitCi.mockResolvedValue({ id: 'c-1' });
     await expect(
-      service.create({ nombres: 'a', apellidos: 'b', ci: '123' }),
-    ).rejects.toThrow(ConflictException);
+      service.create({ razonSocial: 'X', nitCi: '5544332' }),
+    ).rejects.toThrow(ClienteAlreadyExistsError);
   });
 
-  it('update should throw ConflictException if new ci belongs to another cliente', async () => {
-    mockClientesRepository.findById.mockResolvedValue({ id: '1', ci: '111' });
-    mockClientesRepository.findByCi.mockResolvedValue({ id: '2', ci: '222' });
-    await expect(service.update('1', { ci: '222' })).rejects.toThrow(
-      ConflictException,
+  it('lanza ClienteNotFoundError si no existe el id', async () => {
+    mockRepo.findById.mockResolvedValue(null);
+    await expect(service.findById('missing')).rejects.toThrow(
+      ClienteNotFoundError,
     );
   });
 });

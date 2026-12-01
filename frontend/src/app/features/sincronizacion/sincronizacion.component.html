@@ -1,0 +1,87 @@
+<div class="sync-page">
+  <div class="page-hdr">
+    <div>
+      <h1 class="page-title">Sincronización de Datos</h1>
+      <p class="page-sub">Registros guardados en el dispositivo mientras trabajás sin conexión, listos para enviarse al servidor.</p>
+    </div>
+    <button
+      type="button"
+      class="btn btn-primary"
+      [disabled]="syncing || ((outbox.isOnline$ | async) === false)"
+      (click)="sincronizarAhora()"
+    >
+      {{ syncing ? 'Sincronizando...' : 'Sincronizar Ahora' }}
+    </button>
+  </div>
+
+  @if (stats$ | async; as stats) {
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Estado de Conexión</div>
+        <div class="kpi-val">{{ (outbox.isOnline$ | async) ? 'En Línea' : 'Sin Conexión' }}</div>
+        <div class="kpi-sub">Detección automática de red</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Pendientes</div>
+        <div class="kpi-val tabular">{{ stats.pendientes }}</div>
+        <div class="kpi-sub">En espera de envío</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Con Error</div>
+        <div class="kpi-val tabular" [style.color]="stats.conflictos > 0 ? 'var(--c-danger)' : 'inherit'">
+          {{ stats.conflictos }}
+        </div>
+        <div class="kpi-sub">No bloquean el resto de envíos</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Progreso de Envío</div>
+        <div class="kpi-val tabular">{{ stats.pct }}%</div>
+        <div class="progress-track" style="margin-top: 6px;">
+          <div class="progress-fill" [style.width.%]="stats.pct"></div>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (ultimoResumen) {
+    <div class="banner" [class]="ultimoResumen.conflictos > 0 ? 'banner-warn' : 'banner-ok'">
+      Última ejecución: {{ ultimoResumen.sincronizados }} sincronizadas, {{ ultimoResumen.conflictos }} conflicto(s).
+    </div>
+  }
+
+  <div class="card">
+    <table class="salma-table">
+      <thead>
+        <tr>
+          <th>Referencia</th>
+          <th>Tipo</th>
+          <th>Detalle</th>
+          <th>Capturado</th>
+          <th>Estado</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (item of (outbox.items$ | async) ?? []; track item.clientUuid) {
+          <tr>
+            <td class="mono">{{ item.clientUuid | slice:0:8 }}...</td>
+            <td><span class="badge b-zinc">{{ item.tipo }}</span></td>
+            <td>
+              <div>{{ item.detalle }}</div>
+              @if (item.errorDetalle) {
+                <div class="field-error">{{ item.errorDetalle }}</div>
+              }
+            </td>
+            <td class="tabular">{{ item.capturadoEn | date:'short' }}</td>
+            <td><span class="badge" [class]="badgeClass(item.estado)">{{ item.estado }}</span></td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5" style="text-align: center; color: var(--c-ink-muted);">
+              No hay registros pendientes. Todos los datos están al día.
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>

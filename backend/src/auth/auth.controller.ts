@@ -11,12 +11,12 @@ import type { AuthUser } from './auth.types';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private authService: AuthService) {}
+  constructor(private readonly authService: AuthService) {}
 
   @UseGuards(AuthGuard('local'))
   @Post('login')
   login(
-    @Body() loginDto: LoginDto,
+    @Body() _loginDto: LoginDto,
     @CurrentUser() user: AuthUser,
   ): { access_token: string; user: AuthUser } {
     return this.authService.login(user);
@@ -25,9 +25,9 @@ export class AuthController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(
     RolUsuario.ADMIN,
-    RolUsuario.ABOGADO,
-    RolUsuario.ARQUITECTO,
-    RolUsuario.CLIENTE,
+    RolUsuario.GERENTE,
+    RolUsuario.ALMACENERO,
+    RolUsuario.CAPATAZ,
   )
   @Get('me')
   me(@CurrentUser() user: AuthUser): AuthUser {

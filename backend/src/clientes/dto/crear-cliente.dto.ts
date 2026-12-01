@@ -1,27 +1,18 @@
-import { IsEmail, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
 export class CrearClienteDto {
   @IsString()
-  @IsNotEmpty()
-  nombres: string;
+  @MinLength(2)
+  @MaxLength(150)
+  razonSocial!: string;
 
   @IsString()
-  @IsNotEmpty()
-  apellidos: string;
+  @MinLength(4)
+  @MaxLength(25)
+  nitCi!: string;
 
-  @IsString()
-  @IsNotEmpty()
-  ci: string;
-
-  @IsEmail()
   @IsOptional()
-  email?: string;
-
   @IsString()
-  @IsOptional()
+  @MaxLength(30)
   telefono?: string;
-
-  @IsString()
-  @IsOptional()
-  direccion?: string;
 }

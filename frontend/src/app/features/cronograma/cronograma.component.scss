@@ -1,0 +1,74 @@
+.cpm-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.btn-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--c-border);
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+
+.step-btn {
+  border: none;
+  background: transparent;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+
+.gantt-track {
+  position: relative;
+  height: 14px;
+  background: var(--c-surface-muted);
+  border-radius: 4px;
+}
+
+.gantt-bar {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  background: #18181B;
+  border-radius: 3px;
+}
+
+.gantt-bar.critical {
+  background: var(--c-danger);
+}
+
+.aon-wrap {
+  padding: 16px;
+  overflow-x: auto;
+}
+
+.aon-svg {
+  width: 100%;
+  min-width: 720px;
+  height: 360px;
+}
+
+.btn-mini {
+  padding: 3px 8px;
+  border-radius: 5px;
+  border: 1px solid var(--c-border);
+  background: var(--c-surface);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}

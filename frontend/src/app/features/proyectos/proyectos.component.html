@@ -1,0 +1,181 @@
+<div class="proj-page">
+  <div class="page-hdr">
+    <div>
+      <h1 class="page-title">{{ isGerencial ? 'Portafolio de Obras' : 'Frente de Obra Asignado' }}</h1>
+      <p class="page-sub">Gestión integral de obras, presupuestos y avance físico.</p>
+    </div>
+    @if (isGerencial) {
+      <button type="button" class="btn btn-primary" (click)="showModal = true">
+        + Nueva Obra
+      </button>
+    }
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">Obras Asignadas</div>
+      <div class="kpi-val">{{ proyectos.length }}</div>
+      <div class="kpi-sub">Cartera activa</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Mostrando</div>
+      <div class="kpi-val">{{ filteredProyectos.length }}</div>
+      <div class="kpi-sub">{{ etiquetaFiltro }}</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Presupuesto Vigente</div>
+      <div class="kpi-val">Bs {{ totalPresupuestado | number:'1.2-2' }}</div>
+      <div class="kpi-sub">Suma aprobada o en borrador</div>
+    </div>
+  </div>
+
+  <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+    <div class="tabs">
+      <button type="button" class="tab" [class.active]="filtroEstado === 'TODAS'" (click)="filtroEstado = 'TODAS'">Todas</button>
+      <button type="button" class="tab" [class.active]="filtroEstado === 'PLANIFICACION'" (click)="filtroEstado = 'PLANIFICACION'">Planificación</button>
+      <button type="button" class="tab" [class.active]="filtroEstado === 'EN_EJECUCION'" (click)="filtroEstado = 'EN_EJECUCION'">En Ejecución</button>
+      <button type="button" class="tab" [class.active]="filtroEstado === 'EN_GARANTIA'" (click)="filtroEstado = 'EN_GARANTIA'">En Garantía</button>
+      <button type="button" class="tab" [class.active]="filtroEstado === 'ENTREGADA'" (click)="filtroEstado = 'ENTREGADA'">Entregada</button>
+    </div>
+    <input
+      class="field-input"
+      style="width: 240px; padding: 6px 10px; font-size: 12.5px;"
+      [(ngModel)]="busquedaObra"
+      placeholder="Buscar obra, lugar o cliente..."
+    />
+  </div>
+
+  @if (loading) {
+    <div class="card empty-box">Cargando obras asignadas...</div>
+  } @else if (filteredProyectos.length === 0) {
+    <div class="card empty-box">No existen obras registradas con ese filtro o búsqueda.</div>
+  } @else {
+    <div class="proj-grid">
+      @for (p of filteredProyectos; track p.id) {
+        <article class="card proj-card">
+          <div class="proj-card-top">
+            <div>
+              <span class="badge" [class]="badgeClass(p.estado)">{{ estadoLabel(p.estado) }}</span>
+              <h3>{{ p.nombre }}</h3>
+              <p class="proj-loc">{{ p.ubicacion }} · Cliente: {{ p.clienteNombre }}</p>
+            </div>
+          </div>
+          <div class="proj-metrics">
+            <div>
+              <span class="m-lbl">Presupuesto Vigente</span>
+              <strong class="tabular">Bs {{ p.presupuestoVigente | number:'1.2-2' }}</strong>
+            </div>
+            <div>
+              <span class="m-lbl">Plazo Contractual</span>
+              <strong class="tabular">{{ p.plazoDias }} días</strong>
+            </div>
+          </div>
+          @if (isGerencial) {
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+              <span class="m-lbl">Cambiar estado:</span>
+              <select
+                class="field-select"
+                style="width: auto; padding: 4px 8px; font-size: 11.5px;"
+                [value]="p.estado"
+                (change)="cambiarEstadoProyecto(p, $any($event.target).value)"
+                aria-label="Estado de la obra"
+              >
+                <option value="PLANIFICACION">Planificación</option>
+                <option value="EN_EJECUCION">En Ejecución</option>
+                <option value="EN_RECEPCION">En Recepción</option>
+                <option value="EN_GARANTIA">En Garantía</option>
+                <option value="ENTREGADA">Entregada</option>
+              </select>
+            </div>
+          }
+          <div class="proj-actions">
+            <button type="button" class="btn btn-secondary" (click)="seleccionarObra(p.id)">
+              Activar Obra
+            </button>
+            @if (isGerencial) {
+              <a routerLink="/app/presupuestos" class="btn btn-primary" (click)="seleccionarObra(p.id)">
+                Ver Presupuesto
+              </a>
+            }
+          </div>
+        </article>
+      }
+    </div>
+  }
+
+  @if (showModal) {
+    <div class="modal-backdrop">
+      <div class="modal">
+        <div class="modal-hdr">
+          <span>Registrar Nueva Obra</span>
+          <button type="button" class="btn btn-secondary" (click)="showModal = false">Cerrar</button>
+        </div>
+        <form [formGroup]="form" (ngSubmit)="crearProyecto()">
+          <div class="modal-body">
+            <div class="field">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <label class="field-label" for="cli">Cliente / Propietario *</label>
+                <button
+                  type="button"
+                  class="btn-mini"
+                  (click)="showNuevoCliente = !showNuevoCliente"
+                >
+                  {{ showNuevoCliente ? 'Cancelar cliente' : '+ Nuevo cliente' }}
+                </button>
+              </div>
+              <select id="cli" class="field-select" formControlName="clienteId">
+                @if (clientes.length === 0) {
+                  <option value="">-- No hay clientes (creá uno con + Nuevo cliente) --</option>
+                }
+                @for (c of clientes; track c.id) {
+                  <option [value]="c.id">{{ c.razonSocial }} ({{ c.nitCi }})</option>
+                }
+              </select>
+            </div>
+            @if (showNuevoCliente) {
+              <div class="card" style="padding: 10px; background: var(--c-bg); display: flex; flex-direction: column; gap: 8px;">
+                <div class="two-col">
+                  <div class="field">
+                    <label class="field-label" for="cli-rs">Razón Social / Nombre *</label>
+                    <input id="cli-rs" class="field-input" [formControl]="clienteForm.controls.razonSocial" placeholder="Ej. Constructora Andina SRL" />
+                  </div>
+                  <div class="field">
+                    <label class="field-label" for="cli-nit">NIT o CI *</label>
+                    <input id="cli-nit" class="field-input" [formControl]="clienteForm.controls.nitCi" placeholder="Ej. 1029384021" />
+                  </div>
+                </div>
+                <button type="button" class="btn btn-secondary" [disabled]="savingCliente" (click)="crearClienteRapido()">
+                  {{ savingCliente ? 'Guardando...' : 'Guardar y seleccionar cliente' }}
+                </button>
+              </div>
+            }
+            <div class="field">
+              <label class="field-label" for="nom">Nombre del Proyecto</label>
+              <input id="nom" class="field-input" formControlName="nombre" placeholder="Ej. Residencial Los Pinos" />
+            </div>
+            <div class="field">
+              <label class="field-label" for="ubi">Ubicación</label>
+              <input id="ubi" class="field-input" formControlName="ubicacion" placeholder="Zona Sur, Calle 15" />
+            </div>
+            <div class="two-col">
+              <div class="field">
+                <label class="field-label" for="fec">Fecha Inicio</label>
+                <input id="fec" type="date" class="field-input" formControlName="fechaInicio" />
+              </div>
+              <div class="field">
+                <label class="field-label" for="plz">Plazo (días)</label>
+                <input id="plz" type="number" class="field-input" formControlName="plazoDias" />
+              </div>
+            </div>
+          </div>
+          <div class="modal-ftr">
+            <button type="button" class="btn btn-secondary" (click)="showModal = false">Cancelar</button>
+            <button type="submit" class="btn btn-primary" [disabled]="saving">
+              {{ saving ? 'Guardando...' : 'Crear Obra' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+</div>

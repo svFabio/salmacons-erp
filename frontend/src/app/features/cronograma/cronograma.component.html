@@ -1,0 +1,242 @@
+<div class="cpm-page">
+  <div class="page-hdr">
+    <div>
+      <h1 class="page-title">Cronograma de Obra y Ruta Crítica</h1>
+      <p class="page-sub">Planificación de actividades, cuadrillas, holguras y tiempos de fraguado.</p>
+    </div>
+    <div class="btn-row">
+      <div class="tabs">
+        <button type="button" class="tab" [class.active]="vista === 'GANTT'" (click)="vista = 'GANTT'">Gantt</button>
+        <button type="button" class="tab" [class.active]="vista === 'AON'" (click)="vista = 'AON'">Diagrama de Red</button>
+      </div>
+      <button type="button" class="btn btn-secondary" (click)="showPrecedenciaModal = true">+ Dependencia</button>
+      <button type="button" class="btn btn-primary" (click)="showActividadModal = true">+ Actividad</button>
+    </div>
+  </div>
+
+  @if (!proyectoId) {
+    <div class="banner banner-info">
+      No hay ninguna obra seleccionada. Creá o seleccioná una obra en <strong>Proyectos</strong> para planificar su cronograma.
+    </div>
+  }
+
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">Duración Total Proyecto</div>
+      <div class="kpi-val tabular">{{ cronograma.duracionTotal }} días</div>
+      <div class="kpi-sub">Plazo estimado de obra</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Actividades Críticas</div>
+      <div class="kpi-val tabular" style="color: var(--c-danger);">{{ criticasCount }}</div>
+      <div class="kpi-sub">Holgura = 0 días</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Dependencias</div>
+      <div class="kpi-val tabular">{{ cronograma.precedencias.length }}</div>
+      <div class="kpi-sub">Vínculos entre tareas</div>
+    </div>
+  </div>
+
+  @if (vista === 'GANTT') {
+    <div class="card">
+      <table class="salma-table">
+        <thead>
+          <tr>
+            <th>Actividad</th>
+            <th>Cuadrilla</th>
+            <th>Dur.</th>
+            <th>Inicio - Fin / Holgura</th>
+            <th style="width: 38%;">Línea de Tiempo ({{ maxDia }} días)</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (act of cronograma.actividades; track act.id) {
+            <tr>
+              <td>
+                <strong>{{ act.nombre }}</strong>
+                @if (act.esCritica) {
+                  <span class="badge b-red" style="margin-left: 6px;">CRÍTICA</span>
+                }
+              </td>
+              <td>
+                <div class="stepper">
+                  <button type="button" class="step-btn" (click)="cambiarCuadrilla(act, -1)">-</button>
+                  <span class="tabular">{{ act.obrerosAsignados }}</span>
+                  <button type="button" class="step-btn" (click)="cambiarCuadrilla(act, 1)">+</button>
+                </div>
+              </td>
+              <td class="tabular">{{ act.duracionDias }} d</td>
+              <td class="tabular">D{{ act.es }}-D{{ act.ef }} (H: {{ act.holgura }}d)</td>
+              <td>
+                <div class="gantt-track">
+                  <div
+                    class="gantt-bar"
+                    [class.critical]="act.esCritica"
+                    [style.left.%]="barLeftPct(act)"
+                    [style.width.%]="barWidthPct(act)"
+                  ></div>
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="5" style="text-align: center; color: var(--c-ink-muted);">
+                No hay actividades registradas en esta obra.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <div class="card aon-wrap">
+      <svg class="aon-svg" viewBox="0 0 900 380" preserveAspectRatio="xMinYMin meet">
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#71717A" />
+          </marker>
+        </defs>
+        @for (p of cronograma.precedencias; track p.predecesoraId + p.sucesoraId) {
+          <path
+            [attr.d]="aonEdgePath(p.predecesoraId, p.sucesoraId)"
+            fill="none"
+            stroke="#A1A1AA"
+            stroke-width="1.6"
+            marker-end="url(#arrow)"
+          />
+        }
+        @for (act of cronograma.actividades; track act.id) {
+          <g [attr.transform]="'translate(' + aonNodeX($index) + ',' + aonNodeY($index) + ')'">
+            <rect
+              width="180"
+              height="84"
+              rx="8"
+              fill="#FFFFFF"
+              [attr.stroke]="act.esCritica ? '#DC2626' : '#E4E4E7'"
+              [attr.stroke-width]="act.esCritica ? '2' : '1'"
+            />
+            <text x="10" y="22" font-size="11.5" font-weight="700" fill="#09090B">
+              {{ act.nombre | slice:0:22 }}
+            </text>
+            <text x="10" y="44" font-size="10.5" fill="#52525B">
+              ES: {{ act.es }} | EF: {{ act.ef }} | D: {{ act.duracionDias }}d
+            </text>
+            <text x="10" y="64" font-size="10.5" [attr.fill]="act.esCritica ? '#DC2626' : '#71717A'">
+              LS: {{ act.ls }} | LF: {{ act.lf }} | H: {{ act.holgura }}d
+            </text>
+          </g>
+        }
+      </svg>
+    </div>
+  }
+
+  @if (cronograma.precedencias.length > 0) {
+    <div class="card">
+      <div class="panel-hdr" style="padding: 12px 14px; border-bottom: 1px solid var(--c-border);">
+        <strong>Precedencias Activas</strong>
+      </div>
+      <table class="salma-table">
+        <tbody>
+          @for (p of cronograma.precedencias; track p.predecesoraId + p.sucesoraId) {
+            <tr>
+              <td>{{ nombreActividad(p.predecesoraId) }} → {{ nombreActividad(p.sucesoraId) }}</td>
+              <td><span class="badge b-zinc">{{ p.tipo }} (+{{ p.lagDias }}d)</span></td>
+              <td style="text-align: right;">
+                <button type="button" class="btn-mini" (click)="eliminarPrecedencia(p.predecesoraId, p.sucesoraId)">Quitar</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  @if (showActividadModal) {
+    <div class="modal-backdrop">
+      <div class="modal">
+        <div class="modal-hdr"><span>Nueva Actividad</span><button type="button" class="btn btn-secondary" (click)="showActividadModal = false">Cerrar</button></div>
+        <form [formGroup]="actividadForm" (ngSubmit)="crearActividad()">
+          <div class="modal-body">
+            <div class="field">
+              <label class="field-label" for="act-nom">Nombre de la actividad *</label>
+              <input id="act-nom" class="field-input" formControlName="nombre" placeholder="Ej. Excavación de cimientos" />
+            </div>
+            <div class="two-col">
+              <div class="field">
+                <label class="field-label" for="act-obr">Obreros en cuadrilla *</label>
+                <input id="act-obr" type="number" min="1" class="field-input" formControlName="obrerosAsignados" placeholder="Ej. 4" />
+              </div>
+              <div class="field">
+                <label class="field-label" for="act-dur">Duración estimada (días) *</label>
+                <input id="act-dur" type="number" min="1" class="field-input" formControlName="duracionDias" placeholder="Ej. 5" />
+              </div>
+            </div>
+          </div>
+          <div class="modal-ftr">
+            <button type="button" class="btn btn-secondary" (click)="showActividadModal = false">Cancelar</button>
+            <button type="submit" class="btn btn-primary">Guardar Actividad</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+
+  @if (showPrecedenciaModal) {
+    <div class="modal-backdrop">
+      <div class="modal">
+        <div class="modal-hdr">
+          <span>Nueva Dependencia entre Tareas</span>
+          <button type="button" class="btn btn-secondary" (click)="showPrecedenciaModal = false">Cerrar</button>
+        </div>
+        <form [formGroup]="precedenciaForm" (ngSubmit)="agregarPrecedencia()">
+          <div class="modal-body">
+            <div class="field">
+              <label class="field-label" for="prec-pred">Actividad predecesora *</label>
+              <select id="prec-pred" class="field-select" formControlName="predecesoraId">
+                @if (cronograma.actividades.length === 0) {
+                  <option value="">-- Creá al menos 2 actividades primero --</option>
+                }
+                @for (a of cronograma.actividades; track a.id) {
+                  <option [value]="a.id">{{ a.nombre }}</option>
+                }
+              </select>
+            </div>
+            <div class="field">
+              <label class="field-label" for="prec-suc">Actividad sucesora *</label>
+              <select id="prec-suc" class="field-select" formControlName="sucesoraId">
+                @if (cronograma.actividades.length === 0) {
+                  <option value="">-- Creá al menos 2 actividades primero --</option>
+                }
+                @for (a of cronograma.actividades; track a.id) {
+                  <option [value]="a.id">{{ a.nombre }}</option>
+                }
+              </select>
+            </div>
+            <div class="two-col">
+              <div class="field">
+                <label class="field-label" for="prec-tipo">Tipo de vínculo *</label>
+                <select id="prec-tipo" class="field-select" formControlName="tipo">
+                  <option value="FS">Fin a Inicio (FS)</option>
+                  <option value="SS">Inicio a Inicio (SS)</option>
+                  <option value="FF">Fin a Fin (FF)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="field-label" for="prec-lag">Espera / Fraguado (días)</label>
+                <input id="prec-lag" type="number" min="0" class="field-input" formControlName="lagDias" placeholder="Ej. 0" />
+              </div>
+            </div>
+            <button type="button" class="btn btn-secondary" (click)="aplicarFraguado48h()">
+              Aplicar espera de fraguado 48h (+2 días)
+            </button>
+          </div>
+          <div class="modal-ftr">
+            <button type="button" class="btn btn-secondary" (click)="showPrecedenciaModal = false">Cancelar</button>
+            <button type="submit" class="btn btn-primary">Guardar Dependencia</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+</div>

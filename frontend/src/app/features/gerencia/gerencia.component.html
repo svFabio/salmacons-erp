@@ -1,0 +1,120 @@
+<div class="ger-page">
+  <div class="page-hdr">
+    <div>
+      <h1 class="page-title">Panel Gerencial de Obras</h1>
+      <p class="page-sub">Resumen de desempeño por obra, comparación de avance vs. costo, alertas de stock y portal de clientes.</p>
+    </div>
+    <label class="inline-check">
+      <input type="checkbox" [(ngModel)]="incluirHistoricas" (change)="cargar()" />
+      <span>Incluir obras históricas entregadas</span>
+    </label>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">Obras Monitoreadas</div>
+      <div class="kpi-val tabular">{{ obras.length }}</div>
+      <div class="kpi-sub">Cartera ejecutiva</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Materiales con Stock Bajo</div>
+      <div class="kpi-val tabular" [style.color]="totalRopAlertas > 0 ? 'var(--c-danger)' : 'inherit'">
+        {{ totalRopAlertas }}
+      </div>
+      <div class="kpi-sub">Requieren reposición</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Destajos en Rojo</div>
+      <div class="kpi-val tabular" [style.color]="totalContratosRojo > 0 ? 'var(--c-danger)' : 'inherit'">
+        {{ totalContratosRojo }}
+      </div>
+      <div class="kpi-sub">Atraso físico crítico</div>
+    </div>
+  </div>
+
+  <div class="split-2">
+    <section class="card">
+      <table class="salma-table">
+        <thead>
+          <tr>
+            <th>Proyecto</th>
+            <th>Rend. Costo</th>
+            <th>Rend. Plazo</th>
+            <th>Estado</th>
+            <th>Portal</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (o of obras; track o.id) {
+            <tr (click)="selectedObra = o" style="cursor: pointer;">
+              <td>
+                <strong>{{ o.nombre }}</strong>
+                <div class="sub-sm">{{ o.estado }}</div>
+              </td>
+              <td class="tabular">{{ o.evm.cpi | number:'1.2-2' }}</td>
+              <td class="tabular">{{ o.evm.spi | number:'1.2-2' }}</td>
+              <td><span class="badge" [class]="badgeEvm(o.evm.estadoGeneral)">{{ o.evm.estadoGeneral }}</span></td>
+              <td>
+                <button type="button" class="btn-mini" (click)="abrirModalPortal(o); $event.stopPropagation()">
+                  Compartir
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card panel">
+      <div class="panel-hdr">
+        <strong>Curva de Avance y Costos · {{ selectedObra?.nombre ?? 'Seleccione obra' }}</strong>
+        <div class="legend">
+          <span class="leg pv">Planificado</span>
+          <span class="leg ev">Ejecutado</span>
+          <span class="leg ac">Real</span>
+        </div>
+      </div>
+
+      <svg viewBox="0 0 400 180" class="evm-svg">
+        <line x1="25" y1="20" x2="25" y2="155" stroke="#E4E4E7" />
+        <line x1="25" y1="155" x2="385" y2="155" stroke="#E4E4E7" />
+        <path [attr.d]="curvaPath('pv')" fill="none" stroke="#71717A" stroke-width="2" stroke-dasharray="5 4" />
+        <path [attr.d]="curvaPath('ev')" fill="none" stroke="#10B981" stroke-width="2.5" />
+        <path [attr.d]="curvaPath('ac')" fill="none" stroke="#DC2626" stroke-width="2.5" />
+      </svg>
+
+      @if (selectedObra) {
+        <div class="evm-metrics">
+          <div><span>Costo Planificado:</span> <strong class="tabular">Bs {{ selectedObra.evm.pv | number:'1.2-2' }}</strong></div>
+          <div><span>Valor Ejecutado:</span> <strong class="tabular">Bs {{ selectedObra.evm.ev | number:'1.2-2' }}</strong></div>
+          <div><span>Costo Real:</span> <strong class="tabular">Bs {{ selectedObra.evm.ac | number:'1.2-2' }}</strong></div>
+          <div><span>Variación Costo / Plazo:</span> <strong class="tabular">{{ selectedObra.evm.cv | number:'1.0-0' }} / {{ selectedObra.evm.sv | number:'1.0-0' }}</strong></div>
+        </div>
+      }
+    </section>
+  </div>
+
+  @if (showPortalModal && selectedObra) {
+    <div class="modal-backdrop">
+      <div class="modal">
+        <div class="modal-hdr"><span>Portal del Cliente · {{ selectedObra.nombre }}</span><button type="button" class="btn btn-secondary" (click)="showPortalModal = false">Cerrar</button></div>
+        <div class="modal-body">
+          <p class="sub-sm">El cliente visualiza únicamente avance físico y fotografías aprobadas, sin acceso a costos internos ni presupuestos.</p>
+          <div class="field">
+            <label class="field-label" for="dvig">Vigencia del enlace (días)</label>
+            <input id="dvig" type="number" class="field-input" [(ngModel)]="diasVigencia" />
+          </div>
+          @if (tokenGenerado) {
+            <div class="banner banner-ok">
+              Enlace activo: <a [routerLink]="['/portal', tokenGenerado]">/portal/{{ tokenGenerado }}</a>
+            </div>
+          }
+        </div>
+        <div class="modal-ftr">
+          <button type="button" class="btn btn-danger" (click)="revocarEnlaces(selectedObra.id)">Revocar Enlaces</button>
+          <button type="button" class="btn btn-primary" (click)="generarEnlace()">Generar Enlace</button>
+        </div>
+      </div>
+    </div>
+  }
+</div>

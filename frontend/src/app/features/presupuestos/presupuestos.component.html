@@ -1,0 +1,719 @@
+<div class="pres-page">
+  <div class="page-hdr">
+    <div>
+      <h1 class="page-title">Presupuestos y Costos</h1>
+      <p class="page-sub">Estructura de obra, cómputos métricos, precios unitarios y catálogo de insumos.</p>
+    </div>
+    <div class="tabs">
+      <button type="button" class="tab" [class.active]="activeTab === 'PRESUPUESTO'" (click)="activeTab = 'PRESUPUESTO'">
+        Presupuesto
+      </button>
+      <button type="button" class="tab" [class.active]="activeTab === 'INSUMOS'" (click)="activeTab = 'INSUMOS'">
+        Catálogo de Insumos
+      </button>
+      <button type="button" class="tab" [class.active]="activeTab === 'VERSIONES'" (click)="activeTab = 'VERSIONES'">
+        Versiones y Cambios
+      </button>
+    </div>
+  </div>
+
+  @if (!proyectoId && activeTab !== 'INSUMOS') {
+    <div class="banner banner-info">
+      No hay ninguna obra seleccionada. Cree o seleccione una obra en <strong>Proyectos</strong> para trabajar en su presupuesto.
+    </div>
+  }
+
+  @if (activeTab === 'PRESUPUESTO') {
+    <div class="master-detail">
+      <!-- PANEL IZQUIERDO: Versiones + Árbol de Rubros y Partidas -->
+      <aside class="card tree-panel">
+        <div class="tree-top">
+          <div class="version-bar">
+            <select
+              class="field-select"
+              [value]="selectedVersion?.id ?? ''"
+              (change)="seleccionarVersion($any($event.target).value)"
+              aria-label="Versión del presupuesto"
+            >
+              @for (v of versiones; track v.id) {
+                <option [value]="v.id">v{{ v.numeroVersion }} · {{ v.estado === 'APROBADA' ? 'Aprobada' : 'Borrador' }}</option>
+              }
+            </select>
+            @if (selectedVersion) {
+              <span class="badge" [class]="isVersionEditable ? 'b-amber' : 'b-green'">
+                {{ isVersionEditable ? 'Editable' : 'Congelada' }}
+              </span>
+            }
+          </div>
+
+          <div class="tree-actions">
+            <input
+              class="field-input search-input"
+              [(ngModel)]="busquedaPartida"
+              placeholder="Buscar partida o rubro..."
+            />
+            @if (isVersionEditable) {
+              <button type="button" class="btn btn-primary" (click)="abrirModalRubro()">+ Rubro</button>
+            } @else if (selectedVersion) {
+              <button type="button" class="btn btn-secondary" (click)="clonarVersion(selectedVersion.id)">
+                + Revisión
+              </button>
+            }
+          </div>
+        </div>
+
+        <div class="tree-body">
+          @for (rubro of filteredRubros; track rubro.id) {
+            <div class="rubro-block">
+              <div class="rubro-hdr">
+                <div class="rubro-title">
+                  <span>{{ rubro.codigo }} · {{ rubro.nombre }}</span>
+                  <small class="tabular muted">Bs {{ subtotalRubro(rubro) | number:'1.2-2' }}</small>
+                </div>
+                @if (isVersionEditable) {
+                  <button type="button" class="btn-mini" (click)="abrirModalItem(rubro)">+ Ítem</button>
+                }
+              </div>
+
+              @for (it of rubro.items; track it.id) {
+                <button
+                  type="button"
+                  class="item-row"
+                  [class.selected]="selectedItem?.id === it.id"
+                  (click)="seleccionarItem(it)"
+                >
+                  <div class="item-main">
+                    <span class="item-code">{{ it.codigo }}</span>
+                    <span class="item-desc">{{ it.descripcion }}</span>
+                  </div>
+                  <div class="item-meta tabular">
+                    <span>{{ it.volumenNeto | number:'1.2-2' }} {{ it.unidad }}</span>
+                    <strong>Bs {{ (it.volumenNeto * it.precioUnitario) | number:'1.2-2' }}</strong>
+                  </div>
+                </button>
+              } @empty {
+                <div class="empty-rubro">Sin partidas en este rubro</div>
+              }
+            </div>
+          } @empty {
+            <div class="empty-tree">
+              <p>Aún no existen rubros registrados en esta versión.</p>
+              @if (isVersionEditable) {
+                <button type="button" class="btn btn-primary" (click)="abrirModalRubro()">+ Crear primer rubro</button>
+              } @else if (selectedVersion) {
+                <button type="button" class="btn btn-secondary" (click)="clonarVersion(selectedVersion.id)">
+                  Crear versión editable
+                </button>
+              }
+            </div>
+          }
+        </div>
+
+        @if (selectedVersion) {
+          <div class="tree-footer">
+            <span>Total Presupuesto</span>
+            <strong class="tabular">Bs {{ totalPresupuestoCalculado | number:'1.2-2' }}</strong>
+          </div>
+        }
+      </aside>
+
+      <!-- PANEL DERECHO: Inspector Contextual (Cero planillas fantasma) -->
+      <section class="card panel">
+        @if (!selectedItem) {
+          <div class="empty-inspector">
+            <div class="empty-icon">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>
+                <rect x="9" y="3" width="6" height="4" rx="1"/>
+                <path d="M9 12h6M9 16h4"/>
+              </svg>
+            </div>
+            <h3>Seleccione una partida para inspeccionar</h3>
+            <p>
+              Haga clic en cualquier ítem del panel izquierdo para consultar o editar sus cómputos métricos,
+              análisis de precios unitarios (CABOCO) y planilla de cortes lineales.
+            </p>
+            @if (isVersionEditable && (selectedVersion?.rubros?.length ?? 0) === 0) {
+              <button type="button" class="btn btn-primary" (click)="abrirModalRubro()">+ Crear primer rubro</button>
+            }
+          </div>
+        } @else {
+          <div class="inspector-hdr">
+            <div>
+              <div class="inspector-code">{{ selectedItem.codigo }} · Unidad: {{ selectedItem.unidad }}</div>
+              <h2 class="inspector-title">{{ selectedItem.descripcion }}</h2>
+            </div>
+            <div class="inspector-stats">
+              <div class="stat-pill">
+                <span>Volumen</span>
+                <strong class="tabular">{{ selectedItem.volumenNeto | number:'1.2-2' }} {{ selectedItem.unidad }}</strong>
+              </div>
+              <div class="stat-pill">
+                <span>Precio Unit.</span>
+                <strong class="tabular">Bs {{ selectedItem.precioUnitario | number:'1.2-2' }}</strong>
+              </div>
+              <div class="stat-pill highlight">
+                <span>Parcial</span>
+                <strong class="tabular">Bs {{ (selectedItem.volumenNeto * selectedItem.precioUnitario) | number:'1.2-2' }}</strong>
+              </div>
+            </div>
+          </div>
+
+          @if (!isVersionEditable && selectedVersion) {
+            <div class="readonly-bar">
+              <span>Versión v{{ selectedVersion.numeroVersion }} aprobada (solo lectura).</span>
+              <button type="button" class="btn-mini" (click)="clonarVersion(selectedVersion.id)">
+                Crear revisión editable
+              </button>
+            </div>
+          }
+
+          <div class="subtabs">
+            <button
+              type="button"
+              class="subtab"
+              [class.active]="subTabPartida === 'COMPUTOS'"
+              (click)="subTabPartida = 'COMPUTOS'"
+            >
+              1. Cómputos Métricos
+            </button>
+            <button
+              type="button"
+              class="subtab"
+              [class.active]="subTabPartida === 'APU'"
+              (click)="subTabPartida = 'APU'"
+            >
+              2. Análisis Unitario (APU)
+            </button>
+            <button
+              type="button"
+              class="subtab"
+              [class.active]="subTabPartida === 'CORTES'"
+              (click)="subTabPartida = 'CORTES'"
+            >
+              3. Optimización de Cortes
+            </button>
+          </div>
+
+          <!-- SUBTAB 1: CÓMPUTOS MÉTRICOS -->
+          @if (subTabPartida === 'COMPUTOS') {
+            <div class="panel-hdr">
+              <span class="sub-hint">Desglose geométrico de cantidades ejecutables</span>
+              <label class="inline-check">
+                <input type="checkbox" [(ngModel)]="esCimientoCorrido" [disabled]="!isVersionEditable" />
+                <span>Cimiento Corrido (sección mínima 0.40×0.60 m)</span>
+              </label>
+            </div>
+
+            <div class="table-scroll">
+              <table class="salma-table">
+                <thead>
+                  <tr>
+                    <th>Elemento / Eje</th>
+                    <th>Veces</th>
+                    <th>Largo</th>
+                    <th>Alto / Ancho</th>
+                    <th>Prof.</th>
+                    <th>Vanos (-)</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (f of computosFilas; track $index) {
+                    <tr>
+                      <td>
+                        <input
+                          class="field-input"
+                          [(ngModel)]="f.elemento"
+                          [disabled]="!isVersionEditable"
+                          placeholder="Ej. Ejes A-B"
+                        />
+                      </td>
+                      <td><input type="number" class="field-input num" [(ngModel)]="f.veces" [disabled]="!isVersionEditable" /></td>
+                      <td><input type="number" step="0.01" class="field-input num" [(ngModel)]="f.largo" [disabled]="!isVersionEditable" /></td>
+                      <td><input type="number" step="0.01" class="field-input num" [(ngModel)]="f.altoOAncho" [disabled]="!isVersionEditable" /></td>
+                      <td><input type="number" step="0.01" class="field-input num" [(ngModel)]="f.profundidad" [disabled]="!isVersionEditable" /></td>
+                      <td><input type="number" step="0.01" class="field-input num" [(ngModel)]="f.vanos" [disabled]="!isVersionEditable" /></td>
+                      <td>
+                        @if (isVersionEditable) {
+                          <button type="button" class="btn-mini" (click)="eliminarFilaComputo($index)">×</button>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <div class="panel-ftr">
+              <div>
+                Volumen Neto Calculado:
+                <strong class="tabular">{{ totalComputosNeto | number:'1.2-2' }} {{ selectedItem.unidad }}</strong>
+              </div>
+              @if (isVersionEditable) {
+                <div class="btn-row">
+                  <button type="button" class="btn btn-secondary" (click)="agregarFilaComputo()">+ Fila</button>
+                  <button type="button" class="btn btn-primary" (click)="guardarComputos()">Guardar Cómputos</button>
+                </div>
+              }
+            </div>
+          }
+
+          <!-- SUBTAB 2: APU CABOCO -->
+          @if (subTabPartida === 'APU') {
+            <div class="apu-grid">
+              <div class="apu-left">
+                @if (isVersionEditable) {
+                  <div class="btn-row" style="margin-bottom: 10px;">
+                    <select class="field-select" style="flex: 1;" [(ngModel)]="nuevoInsumoApuId">
+                      @for (ins of insumos; track ins.id) {
+                        <option [value]="ins.id">{{ ins.codigo }} · {{ ins.descripcion }} (Bs {{ ins.precioBase }}/{{ ins.unidad }})</option>
+                      }
+                    </select>
+                    <button type="button" class="btn btn-secondary" (click)="agregarLineaApu()">+ Agregar</button>
+                  </div>
+                }
+
+                <div class="table-scroll">
+                  <table class="salma-table">
+                    <thead>
+                      <tr>
+                        <th>Insumo</th>
+                        <th>Rend.</th>
+                        <th>Merma</th>
+                        <th>P. Base</th>
+                        <th></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (l of lineasApu; track l.insumoId) {
+                        <tr>
+                          <td>
+                            <div>{{ l.descripcion }}</div>
+                            <small class="muted">{{ tipoInsumoLabel(l.tipo) }} · {{ l.unidad }}</small>
+                          </td>
+                          <td><input type="number" step="0.01" class="field-input num" [(ngModel)]="l.rendimiento" [disabled]="!isVersionEditable" /></td>
+                          <td><input type="number" step="0.01" class="field-input num" [(ngModel)]="l.factorMerma" [disabled]="!isVersionEditable" /></td>
+                          <td class="tabular">Bs {{ l.precioBase | number:'1.2-2' }}</td>
+                          <td>
+                            @if (isVersionEditable) {
+                              <button type="button" class="btn-mini" (click)="eliminarLineaApu(l.insumoId)">×</button>
+                            }
+                          </td>
+                        </tr>
+                      } @empty {
+                        <tr>
+                          <td colspan="5" class="muted" style="text-align: center; padding: 18px;">
+                            Esta partida no tiene insumos asignados en su APU.
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+
+                @if (isVersionEditable) {
+                  <div class="panel-ftr" style="margin-top: 10px;">
+                    <span class="muted">Merma máxima permitida: 30%</span>
+                    <button type="button" class="btn btn-primary" (click)="guardarApu()">Guardar y Recalcular</button>
+                  </div>
+                }
+              </div>
+
+              <div class="apu-right">
+                <div class="caboco-card">
+                  <strong class="cab-title">Cascada de Costos CABOCO</strong>
+                  @let cab = cascadaCaboco;
+                  <div class="caboco-list">
+                    <div class="cab-row"><span>Materiales</span><strong class="tabular">Bs {{ apuTotalesLocal.mat | number:'1.2-2' }}</strong></div>
+                    <div class="cab-row"><span>Mano de Obra</span><strong class="tabular">Bs {{ apuTotalesLocal.mo | number:'1.2-2' }}</strong></div>
+                    <div class="cab-row"><span>Equipos y Herramientas</span><strong class="tabular">Bs {{ apuTotalesLocal.eq | number:'1.2-2' }}</strong></div>
+                    <div class="cab-row total">
+                      <span>Costo Directo</span>
+                      <strong class="tabular">Bs {{ (cab?.costoDirecto ?? apuTotalesLocal.cd) | number:'1.2-2' }}</strong>
+                    </div>
+                    <div class="cab-row"><span>Cargas Sociales (55% MO)</span><span class="tabular">Bs {{ (cab?.cargasSociales ?? apuTotalesLocal.mo * 0.55) | number:'1.2-2' }}</span></div>
+                    <div class="cab-row"><span>Gastos Generales (10%)</span><span class="tabular">Bs {{ (cab?.gastosGenerales ?? 0) | number:'1.2-2' }}</span></div>
+                    <div class="cab-row"><span>Utilidad (10%)</span><span class="tabular">Bs {{ (cab?.utilidad ?? 0) | number:'1.2-2' }}</span></div>
+                    <div class="cab-row"><span>Impuestos IT + IVA (3.09%)</span><span class="tabular">Bs {{ (cab?.impuestos ?? 0) | number:'1.2-2' }}</span></div>
+                    <div class="cab-row grand">
+                      <span>Precio Unitario Total</span>
+                      <strong class="tabular">Bs {{ (cab?.precioUnitarioTotal ?? (lineasApu.length > 0 ? apuTotalesLocal.puEst : selectedItem.precioUnitario)) | number:'1.2-2' }}</strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          }
+
+          <!-- SUBTAB 3: OPTIMIZACIÓN DE CORTES LINEALES (sin asumir un único fierro) -->
+          @if (subTabPartida === 'CORTES') {
+            <div class="panel-hdr">
+              <span class="sub-hint">Aprovechamiento óptimo de barras, perfiles o tuberías comerciales</span>
+              <div class="btn-row">
+                <label class="inline-check">
+                  <span>Longitud comercial:</span>
+                  <select class="field-select" style="width: auto; padding: 5px 8px;" [(ngModel)]="longitudBarraM">
+                    <option [ngValue]="6">6 m (Perfiles / PVC)</option>
+                    <option [ngValue]="9">9 m</option>
+                    <option [ngValue]="12">12 m (Acero estándar)</option>
+                  </select>
+                </label>
+                <button type="button" class="btn btn-secondary" (click)="agregarCorteLineal()">+ Pieza</button>
+                <button type="button" class="btn btn-primary" (click)="optimizarAcero()">Calcular Cortes</button>
+              </div>
+            </div>
+
+            <div class="table-scroll">
+              <table class="salma-table">
+                <thead>
+                  <tr>
+                    <th>Material / Elemento</th>
+                    <th>Medida / Ø (mm)</th>
+                    <th>Longitud Pieza (m)</th>
+                    <th>Cantidad</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (c of cortesLineales; track $index) {
+                    <tr>
+                      <td><input class="field-input" [(ngModel)]="c.materialEtiqueta" placeholder="Ej. Fierro Ø 12mm o Tubo PVC" /></td>
+                      <td><input type="number" class="field-input num" [(ngModel)]="c.diametroMm" /></td>
+                      <td><input type="number" step="0.1" class="field-input num" [(ngModel)]="c.longitudPiezaM" /></td>
+                      <td><input type="number" class="field-input num" [(ngModel)]="c.cantidadPiezas" /></td>
+                      <td><button type="button" class="btn-mini" (click)="eliminarCorteLineal($index)">×</button></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            @for (res of resultadosCortes; track res.diametroMm) {
+              <div class="steel-group">
+                <div class="steel-hdr">
+                  <strong>Ø {{ res.diametroMm }} mm · {{ res.barrasRequeridas }} pieza(s) comerciales de {{ longitudBarraM }} m</strong>
+                  <span class="badge" [class]="res.mermaPct > 10 ? 'b-amber' : 'b-green'">
+                    Despunte: {{ res.despunteTotalM }}m ({{ res.mermaPct }}%)
+                  </span>
+                </div>
+                @for (pat of res.patrones; track $index) {
+                  <div class="bar-row">
+                    <span class="bar-rep">{{ pat.repeticiones }}×</span>
+                    <div class="bar-12m">
+                      @for (seg of pat.cortes; track $index) {
+                        <div class="bar-seg" [style.width.%]="anchoBarraPct(seg)">{{ seg }}m</div>
+                      }
+                      @if (pat.despunteM > 0) {
+                        <div class="bar-waste" [style.width.%]="anchoBarraPct(pat.despunteM)">
+                          {{ pat.despunteM }}m
+                        </div>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          }
+        }
+      </section>
+    </div>
+  }
+
+  <!-- TAB 2: CATÁLOGO DE INSUMOS CON BÚSQUEDA, EDICIÓN Y BAJA -->
+  @if (activeTab === 'INSUMOS') {
+    <div class="toolbar">
+      <div class="btn-row">
+        <input
+          class="field-input search-input"
+          style="width: 240px;"
+          [(ngModel)]="busquedaInsumo"
+          placeholder="Buscar por código, nombre o proveedor..."
+        />
+        <div class="tabs">
+          <button type="button" class="tab" [class.active]="filtroTipoInsumo === 'TODOS'" (click)="filtroTipoInsumo = 'TODOS'">Todos</button>
+          <button type="button" class="tab" [class.active]="filtroTipoInsumo === 'MATERIAL'" (click)="filtroTipoInsumo = 'MATERIAL'">Materiales</button>
+          <button type="button" class="tab" [class.active]="filtroTipoInsumo === 'MANO_OBRA'" (click)="filtroTipoInsumo = 'MANO_OBRA'">Mano de Obra</button>
+          <button type="button" class="tab" [class.active]="filtroTipoInsumo === 'EQUIPO'" (click)="filtroTipoInsumo = 'EQUIPO'">Equipos</button>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="btn btn-secondary" (click)="showImportModal = true">Importar Excel/CSV</button>
+        <button type="button" class="btn btn-primary" (click)="abrirNuevoInsumo()">+ Nuevo Insumo</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <table class="salma-table">
+        <thead>
+          <tr>
+            <th>Código</th>
+            <th>Descripción</th>
+            <th>Tipo</th>
+            <th>Unidad</th>
+            <th>Precio Base</th>
+            <th>Stock Mín.</th>
+            <th style="text-align: right;">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (ins of filteredInsumos; track ins.id) {
+            <tr>
+              <td><code>{{ ins.codigo }}</code></td>
+              <td>
+                <div>{{ ins.descripcion }}</div>
+                @if (ins.proveedor) {
+                  <small class="muted">{{ ins.proveedor }}</small>
+                }
+              </td>
+              <td><span class="badge b-zinc">{{ tipoInsumoLabel(ins.tipo) }}</span></td>
+              <td>{{ ins.unidad }}</td>
+              <td class="tabular">Bs {{ ins.precioBase | number:'1.2-2' }}</td>
+              <td class="tabular">{{ ins.stockMinimo }}</td>
+              <td style="text-align: right;">
+                @if (confirmDeleteInsumoId === ins.id) {
+                  <div class="btn-row" style="justify-content: flex-end;">
+                    <button type="button" class="btn-mini danger" (click)="eliminarInsumo(ins.id)">Confirmar</button>
+                    <button type="button" class="btn-mini" (click)="confirmDeleteInsumoId = null">No</button>
+                  </div>
+                } @else {
+                  <div class="btn-row" style="justify-content: flex-end;">
+                    <button type="button" class="btn-mini" (click)="abrirEditarInsumo(ins)">Editar</button>
+                    <button type="button" class="btn-mini" (click)="confirmDeleteInsumoId = ins.id">Baja</button>
+                  </div>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="7" class="muted" style="text-align: center; padding: 24px;">
+                No hay insumos que coincidan con la búsqueda actual.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  <!-- TAB 3: VERSIONES, ÓRDENES DE CAMBIO Y EXPLOSIÓN DE INSUMOS -->
+  @if (activeTab === 'VERSIONES') {
+    <div class="split-2">
+      <section class="card panel">
+        <div class="panel-hdr"><strong>Historial de Versiones</strong></div>
+        <table class="salma-table">
+          <thead>
+            <tr>
+              <th>Versión</th>
+              <th>Estado</th>
+              <th>Monto Total</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (v of versiones; track v.id) {
+              <tr>
+                <td><strong>v{{ v.numeroVersion }}</strong></td>
+                <td><span class="badge" [class]="v.estado === 'APROBADA' ? 'b-green' : 'b-amber'">{{ v.estado === 'APROBADA' ? 'Aprobada' : 'Borrador' }}</span></td>
+                <td class="tabular">Bs {{ v.montoTotal | number:'1.2-2' }}</td>
+                <td class="btn-row">
+                  @if (v.estado === 'BORRADOR') {
+                    <button type="button" class="btn-mini" (click)="aprobarVersion(v.id)">Aprobar</button>
+                  }
+                  <button type="button" class="btn-mini" (click)="clonarVersion(v.id)">Clonar</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+
+        <div class="panel-hdr" style="margin-top: 10px;"><strong>Órdenes de Cambio (Adicionales / Deductivos)</strong></div>
+        <form [formGroup]="ordenForm" (ngSubmit)="registrarOrdenCambio()" class="oc-form">
+          <input class="field-input" formControlName="codigo" placeholder="Código (OC-02)" />
+          <input class="field-input" formControlName="descripcion" placeholder="Descripción del alcance" />
+          <input type="number" class="field-input" formControlName="montoAdicional" placeholder="Monto Bs" />
+          <button type="submit" class="btn btn-primary">Registrar OC</button>
+        </form>
+        <table class="salma-table">
+          <tbody>
+            @for (oc of ordenesCambio; track oc.id) {
+              <tr>
+                <td><code>{{ oc.codigo }}</code></td>
+                <td>{{ oc.descripcion }}</td>
+                <td class="tabular">Bs {{ oc.montoAdicional | number:'1.2-2' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+
+      <section class="card panel">
+        <div class="panel-hdr"><strong>Explosión Global de Insumos</strong></div>
+        <table class="salma-table">
+          <thead>
+            <tr>
+              <th>Insumo</th>
+              <th>Cant. Total</th>
+              <th>Monto Est.</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (ex of explosion; track ex.insumoId) {
+              <tr>
+                <td>{{ ex.codigo }} · {{ ex.descripcion }} ({{ ex.unidad }})</td>
+                <td class="tabular">{{ ex.cantidadTotal | number:'1.2-2' }}</td>
+                <td class="tabular">Bs {{ ex.montoEstimado | number:'1.2-2' }}</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="3" class="muted" style="text-align: center; padding: 18px;">
+                  Sin explosión de insumos calculada para esta versión.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    </div>
+  }
+
+  <!-- MODAL INSUMO (CREAR / EDITAR) -->
+  @if (showInsumoModal) {
+    <div class="modal-backdrop">
+      <div class="modal">
+        <div class="modal-hdr">
+          <span>{{ editingInsumoId ? 'Editar Insumo' : 'Nuevo Insumo' }}</span>
+          <button type="button" class="btn btn-secondary" (click)="showInsumoModal = false">Cerrar</button>
+        </div>
+        <form [formGroup]="insumoForm" (ngSubmit)="guardarInsumo()">
+          <div class="modal-body">
+            <div class="two-col">
+              <div class="field">
+                <label class="field-label" for="ins-cod">Código *</label>
+                <input id="ins-cod" class="field-input" formControlName="codigo" placeholder="Ej. CEM-01" />
+              </div>
+              <div class="field">
+                <label class="field-label" for="ins-tipo">Tipo *</label>
+                <select id="ins-tipo" class="field-select" formControlName="tipo">
+                  <option value="MATERIAL">Material</option>
+                  <option value="MANO_OBRA">Mano de Obra</option>
+                  <option value="EQUIPO">Equipo / Maquinaria</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label class="field-label" for="ins-desc">Descripción *</label>
+              <input id="ins-desc" class="field-input" formControlName="descripcion" placeholder="Ej. Cemento Portland COBOCE IP-30" />
+            </div>
+            <div class="two-col">
+              <div class="field">
+                <label class="field-label" for="ins-und">Unidad *</label>
+                <input id="ins-und" class="field-input" formControlName="unidad" placeholder="Ej. BLS, m3, HR" />
+              </div>
+              <div class="field">
+                <label class="field-label" for="ins-prec">Precio Base (Bs) *</label>
+                <input id="ins-prec" type="number" step="0.01" class="field-input" formControlName="precioBase" placeholder="Ej. 62.50" />
+              </div>
+            </div>
+            <div class="two-col">
+              <div class="field">
+                <label class="field-label" for="ins-stk">Stock Mínimo (alerta)</label>
+                <input id="ins-stk" type="number" class="field-input" formControlName="stockMinimo" placeholder="Ej. 20" />
+              </div>
+              <div class="field">
+                <label class="field-label" for="ins-prov">Proveedor (opcional)</label>
+                <input id="ins-prov" class="field-input" formControlName="proveedor" placeholder="Ej. COBOCE / Campero" />
+              </div>
+            </div>
+          </div>
+          <div class="modal-ftr">
+            <button type="button" class="btn btn-secondary" (click)="showInsumoModal = false">Cancelar</button>
+            <button type="submit" class="btn btn-primary">{{ editingInsumoId ? 'Guardar Cambios' : 'Guardar Insumo' }}</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+
+  @if (showImportModal) {
+    <div class="modal-backdrop">
+      <div class="modal">
+        <div class="modal-hdr"><span>Importación Masiva CSV / Excel TSV</span><button type="button" class="btn btn-secondary" (click)="showImportModal = false">Cerrar</button></div>
+        <div class="modal-body">
+          <div class="field">
+            <label class="field-label" for="imp-csv">Pegue las filas (Código;Descripción;Tipo;Unidad;Precio)</label>
+            <textarea id="imp-csv" class="field-input" rows="6" [(ngModel)]="csvText"></textarea>
+          </div>
+        </div>
+        <div class="modal-ftr">
+          <button type="button" class="btn btn-secondary" (click)="showImportModal = false">Cancelar</button>
+          <button type="button" class="btn btn-primary" (click)="importarMasivo()">Importar Filas</button>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (showRubroModal) {
+    <div class="modal-backdrop">
+      <div class="modal">
+        <div class="modal-hdr"><span>Nuevo Rubro Constructivo</span><button type="button" class="btn btn-secondary" (click)="showRubroModal = false">Cerrar</button></div>
+        <form [formGroup]="rubroForm" (ngSubmit)="crearRubro()">
+          <div class="modal-body">
+            <div class="two-col">
+              <div class="field">
+                <label class="field-label" for="rub-cod">Código *</label>
+                <input id="rub-cod" class="field-input" formControlName="codigo" placeholder="Ej. 01" />
+              </div>
+              <div class="field">
+                <label class="field-label" for="rub-ord">Orden de visualización *</label>
+                <input id="rub-ord" type="number" min="1" class="field-input" formControlName="orden" placeholder="Ej. 1" />
+              </div>
+            </div>
+            <div class="field">
+              <label class="field-label" for="rub-nom">Nombre del Rubro *</label>
+              <input id="rub-nom" class="field-input" formControlName="nombre" placeholder="Ej. Obra Gruesa" />
+            </div>
+          </div>
+          <div class="modal-ftr">
+            <button type="button" class="btn btn-secondary" (click)="showRubroModal = false">Cancelar</button>
+            <button type="submit" class="btn btn-primary">Crear Rubro</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+
+  @if (showItemModal) {
+    <div class="modal-backdrop">
+      <div class="modal">
+        <div class="modal-hdr"><span>Nueva Partida Constructiva</span><button type="button" class="btn btn-secondary" (click)="showItemModal = false">Cerrar</button></div>
+        <form [formGroup]="itemForm" (ngSubmit)="crearItem()">
+          <div class="modal-body">
+            <div class="two-col">
+              <div class="field">
+                <label class="field-label" for="it-cod">Código *</label>
+                <input id="it-cod" class="field-input" formControlName="codigo" placeholder="Ej. 01.01" />
+              </div>
+              <div class="field">
+                <label class="field-label" for="it-und">Unidad de medida *</label>
+                <input id="it-und" class="field-input" formControlName="unidad" placeholder="Ej. m3, m2, kg" />
+              </div>
+            </div>
+            <div class="field">
+              <label class="field-label" for="it-desc">Descripción de la Partida *</label>
+              <input id="it-desc" class="field-input" formControlName="descripcion" placeholder="Ej. Cimiento Corrido H°C°" />
+            </div>
+            <div class="field">
+              <label class="field-label" for="it-rend">Rendimiento diario estimado *</label>
+              <input id="it-rend" type="number" step="0.01" class="field-input" formControlName="rendimientoDiario" placeholder="Ej. 6" />
+            </div>
+          </div>
+          <div class="modal-ftr">
+            <button type="button" class="btn btn-secondary" (click)="showItemModal = false">Cancelar</button>
+            <button type="submit" class="btn btn-primary">Crear Partida</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+</div>

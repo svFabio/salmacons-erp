@@ -1,0 +1,99 @@
+<div class="portal-wrap">
+  <header class="portal-hdr">
+    <div class="brand-pill">SALMATECONS · Portal de Seguimiento</div>
+    <span class="badge b-zinc">Vista Pública de Solo Lectura</span>
+  </header>
+
+  @if (loading) {
+    <div class="card empty-card">Cargando avance verificado de obra...</div>
+  } @else if (error) {
+    <div class="card empty-card">
+      <h2>Enlace No Disponible</h2>
+      <p>{{ error }}</p>
+    </div>
+  } @else if (portal) {
+    <div class="portal-grid">
+      <section class="card hero-card">
+        <span class="badge b-blue">{{ portal.estado }}</span>
+        <h1>{{ portal.proyectoNombre }}</h1>
+        <p class="loc">{{ portal.ubicacion }}</p>
+
+        <div class="global-pct">
+          <div class="pct-row">
+            <span>Avance Físico Global</span>
+            <strong class="tabular">{{ portal.avanceGlobalPct | number:'1.1-1' }}%</strong>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" [style.width.%]="portal.avanceGlobalPct"></div>
+          </div>
+        </div>
+
+        <div class="iso-box" aria-label="Representación isométrica por etapa constructiva">
+          <svg viewBox="0 0 260 175" class="iso-svg">
+            <!-- Base / Cimientos (>= 5%) -->
+            <polygon
+              points="130,150 220,115 130,85 40,115"
+              [attr.fill]="etapaActiva(5) ? '#18181B' : '#E4E4E7'"
+              stroke="#FFFFFF"
+              stroke-width="1.5"
+            />
+            <!-- Muros / Obra Gruesa (>= 35%) -->
+            <polygon
+              points="40,115 130,150 130,90 40,55"
+              [attr.fill]="etapaActiva(35) ? '#3F3F46' : '#F4F4F5'"
+              stroke="#D4D4D8"
+              stroke-width="1.5"
+            />
+            <polygon
+              points="130,150 220,115 220,55 130,90"
+              [attr.fill]="etapaActiva(35) ? '#52525B' : '#FAFAFA'"
+              stroke="#D4D4D8"
+              stroke-width="1.5"
+            />
+            <!-- Cubierta / Obra Fina (>= 70%) -->
+            <polygon
+              points="130,22 228,58 130,92 32,58"
+              [attr.fill]="etapaActiva(70) ? '#10B981' : '#E4E4E7'"
+              stroke="#FFFFFF"
+              stroke-width="1.5"
+            />
+          </svg>
+        </div>
+      </section>
+
+      <section class="card stages-card">
+        <h3>Avance por Rubro Constructivo</h3>
+        <div class="stage-list">
+          @for (e of portal.etapas; track e.nombre) {
+            <div class="stage-item">
+              <div class="pct-row">
+                <span>{{ e.nombre }}</span>
+                <strong class="tabular">{{ e.porcentaje | number:'1.0-0' }}%</strong>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" [style.width.%]="e.porcentaje"></div>
+              </div>
+            </div>
+          }
+        </div>
+      </section>
+    </div>
+
+    <section class="card photos-card">
+      <h3>Evidencia Fotográfica Verificada</h3>
+      <div class="photo-grid">
+        @for (f of portal.fotos; track f.url) {
+          <figure class="photo-item">
+            <img [src]="f.url" [alt]="f.descripcion ?? 'Avance de obra'" />
+            <figcaption>
+              <strong>{{ f.descripcion ?? 'Registro de obra' }}</strong>
+              <span>{{ f.tomadaEn | date:'mediumDate' }}</span>
+            </figcaption>
+          </figure>
+        } @empty {
+          <p class="loc">No hay fotografías públicas publicadas todavía.</p>
+        }
+      </div>
+    </section>
+  }
+</div>

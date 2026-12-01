@@ -1,8 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ShellComponent } from './shell.component';
 import { Router, provideRouter } from '@angular/router';
-import { AuthService } from '../../core/services/auth.service';
+import { of, BehaviorSubject } from 'rxjs';
 import { vi, Mocked } from 'vitest';
+import { ShellComponent } from './shell.component';
+import { AuthService } from '../../core/services/auth.service';
+import { SalmateconsApiService } from '../../core/services/salmatecons-api.service';
+import { OutboxService } from '../../core/services/outbox.service';
 
 describe('ShellComponent', () => {
   let component: ShellComponent;
@@ -13,15 +16,29 @@ describe('ShellComponent', () => {
   beforeEach(async () => {
     authServiceMock = {
       logout: vi.fn(),
-      getCurrentRole: vi.fn().mockReturnValue('ADMIN')
+      getCurrentRole: vi.fn().mockReturnValue('GERENTE'),
+      getInitials: vi.fn().mockReturnValue('MS'),
+      setSelectedProyecto: vi.fn(),
+      selectedProyectoId$: new BehaviorSubject<string>(''),
     } as unknown as Mocked<Partial<AuthService>>;
+
+    const apiMock = {
+      listarProyectos: vi.fn().mockReturnValue(of([])),
+    };
+
+    const outboxMock = {
+      items$: new BehaviorSubject([]),
+      isOnline$: new BehaviorSubject(true),
+    };
 
     await TestBed.configureTestingModule({
       imports: [ShellComponent],
       providers: [
         provideRouter([]),
         { provide: AuthService, useValue: authServiceMock },
-      ]
+        { provide: SalmateconsApiService, useValue: apiMock },
+        { provide: OutboxService, useValue: outboxMock },
+      ],
     }).compileComponents();
 
     router = TestBed.inject(Router);
@@ -32,9 +49,8 @@ describe('ShellComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should call authService.logout and navigate on logout', () => {
+  it('cierra sesión y navega al login', () => {
     component.logout();
-
     expect(authServiceMock.logout).toHaveBeenCalled();
     expect(router.navigate).toHaveBeenCalledWith(['/login']);
   });

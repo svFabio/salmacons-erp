@@ -1,0 +1,71 @@
+.ger-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.inline-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+}
+
+.split-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: 14px;
+}
+
+.panel {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.panel-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.sub-sm {
+  font-size: 12px;
+  color: var(--c-ink-muted);
+}
+
+.legend {
+  display: flex;
+  gap: 10px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.leg.pv { color: #71717A; }
+.leg.ev { color: #10B981; }
+.leg.ac { color: #DC2626; }
+
+.evm-svg {
+  width: 100%;
+  height: 185px;
+  background: var(--c-bg);
+  border: 1px solid var(--c-border);
+  border-radius: 8px;
+}
+
+.evm-metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.btn-mini {
+  padding: 3px 8px;
+  border-radius: 5px;
+  border: 1px solid var(--c-border);
+  background: var(--c-surface);
+  font-size: 11px;
+  cursor: pointer;
+}

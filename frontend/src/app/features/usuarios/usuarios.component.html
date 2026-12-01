@@ -1,0 +1,112 @@
+<div class="usr-page">
+  <div class="page-hdr">
+    <div>
+      <h1 class="page-title">Usuarios y Permisos</h1>
+      <p class="page-sub">Administración de roles y asignación de obras para el personal.</p>
+    </div>
+    <button type="button" class="btn btn-primary" (click)="showModal = true">
+      + Nuevo Usuario
+    </button>
+  </div>
+
+  <div class="card">
+    <table class="salma-table">
+      <thead>
+        <tr>
+          <th>Nombre Completo</th>
+          <th>Correo</th>
+          <th>Rol</th>
+          <th>Obras Asignadas</th>
+          <th>Estado</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (u of usuarios; track u.id) {
+          <tr>
+            <td><strong>{{ u.nombreCompleto }}</strong></td>
+            <td>{{ u.email }}</td>
+            <td><span class="badge b-zinc">{{ u.rol }}</span></td>
+            <td>{{ u.proyectosAsignados?.length ?? 0 }} obra(s)</td>
+            <td>
+              <span class="badge" [class]="u.activo ? 'b-green' : 'b-red'">
+                {{ u.activo ? 'ACTIVO' : 'BLOQUEADO' }}
+              </span>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5" style="text-align: center; color: var(--c-ink-muted);">
+              No hay usuarios registrados.
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (showModal) {
+    <div class="modal-backdrop">
+      <div class="modal">
+        <div class="modal-hdr">
+          <span>Registrar Usuario</span>
+          <button type="button" class="btn btn-secondary" (click)="showModal = false">Cerrar</button>
+        </div>
+        <form [formGroup]="form" (ngSubmit)="crearUsuario()">
+          <div class="modal-body">
+            <div class="field">
+              <label class="field-label" for="unom">Nombre Completo</label>
+              <input id="unom" class="field-input" formControlName="nombreCompleto" />
+            </div>
+            <div class="field">
+              <label class="field-label" for="umail">Correo Electrónico</label>
+              <input id="umail" type="email" class="field-input" formControlName="email" />
+            </div>
+            <div class="two-col">
+              <div class="field">
+                <label class="field-label" for="upass">Contraseña Inicial</label>
+                <input id="upass" type="password" class="field-input" formControlName="password" />
+              </div>
+              <div class="field">
+                <label class="field-label" for="urol">Rol</label>
+                <select id="urol" class="field-select" formControlName="rol">
+                  @for (r of roles; track r) {
+                    <option [value]="r">{{ r }}</option>
+                  }
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <span class="field-label">
+                Obras Asignadas
+                @if (requiereObra) {
+                  <strong style="color: var(--c-danger);">· Obligatorio</strong>
+                }
+              </span>
+              <div class="checks-list">
+                @for (p of proyectos; track p.id) {
+                  <label class="check-item">
+                    <input
+                      type="checkbox"
+                      [checked]="selectedProjectIds.includes(p.id)"
+                      (change)="toggleProyecto(p.id)"
+                    />
+                    <span>{{ p.nombre }}</span>
+                  </label>
+                }
+              </div>
+              @if (errorRls) {
+                <span class="field-error">{{ errorRls }}</span>
+              }
+            </div>
+          </div>
+          <div class="modal-ftr">
+            <button type="button" class="btn btn-secondary" (click)="showModal = false">Cancelar</button>
+            <button type="submit" class="btn btn-primary" [disabled]="saving">
+              {{ saving ? 'Guardando...' : 'Crear Usuario' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+</div>
