@@ -4,15 +4,14 @@ import { RolUsuario } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { AuthService } from './auth.service';
 import { UsuariosService } from '../usuarios/usuarios.service';
-import { UsuariosRepository } from '../usuarios/usuarios.repository';
 import { CuentaBloqueadaError } from '../common/errors/app.error';
 
 jest.mock('bcryptjs');
 
 describe('AuthService', () => {
   let service: AuthService;
-  const mockUsuariosService = { findByEmailForAuth: jest.fn() };
-  const mockUsuariosRepository = {
+  const mockUsuariosService = {
+    findByEmailForAuth: jest.fn(),
     registrarIntentoFallido: jest.fn(),
     reiniciarIntentos: jest.fn(),
   };
@@ -24,7 +23,6 @@ describe('AuthService', () => {
       providers: [
         AuthService,
         { provide: UsuariosService, useValue: mockUsuariosService },
-        { provide: UsuariosRepository, useValue: mockUsuariosRepository },
         { provide: JwtService, useValue: mockJwtService },
       ],
     }).compile();
@@ -73,7 +71,7 @@ describe('AuthService', () => {
     await expect(
       service.validateUser('capataz@salmatecons.bo', 'wrong'),
     ).rejects.toThrow(CuentaBloqueadaError);
-    expect(mockUsuariosRepository.registrarIntentoFallido).toHaveBeenCalledWith(
+    expect(mockUsuariosService.registrarIntentoFallido).toHaveBeenCalledWith(
       'u-1',
       5,
       expect.any(Date),

@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { UsuariosService } from '../usuarios/usuarios.service';
-import { UsuariosRepository } from '../usuarios/usuarios.repository';
 import { sinPassword } from '../usuarios/usuarios.types';
 import { CuentaBloqueadaError } from '../common/errors/app.error';
 import { AuthUser, JwtPayload } from './auth.types';
@@ -15,7 +14,6 @@ const MS_POR_MINUTO = 60_000;
 export class AuthService {
   constructor(
     private readonly usuariosService: UsuariosService,
-    private readonly usuariosRepository: UsuariosRepository,
     private readonly jwtService: JwtService,
   ) {}
 
@@ -36,7 +34,7 @@ export class AuthService {
         nuevosIntentos >= MAX_INTENTOS_FALLIDOS
           ? new Date(Date.now() + MINUTOS_BLOQUEO * MS_POR_MINUTO)
           : null;
-      await this.usuariosRepository.registrarIntentoFallido(
+      await this.usuariosService.registrarIntentoFallido(
         user.id,
         nuevosIntentos,
         bloqueadoHasta,
@@ -48,7 +46,7 @@ export class AuthService {
     }
 
     if (user.intentosFallidos > 0 || user.bloqueadoHasta) {
-      await this.usuariosRepository.reiniciarIntentos(user.id);
+      await this.usuariosService.reiniciarIntentos(user.id);
     }
 
     return sinPassword(user);

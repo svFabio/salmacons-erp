@@ -110,4 +110,20 @@ export class UsuariosService {
     );
     return sinPassword(updated);
   }
+
+  async registrarIntentoFallido(
+    id: string,
+    intentos: number,
+    bloqueadoHasta: Date | null,
+  ): Promise<void> {
+    await this.usuariosRepository.registrarIntentoFallido(
+      id,
+      intentos,
+      bloqueadoHasta,
+    );
+  }
+
+  async reiniciarIntentos(id: string): Promise<void> {
+    await this.usuariosRepository.reiniciarIntentos(id);
+  }
 }

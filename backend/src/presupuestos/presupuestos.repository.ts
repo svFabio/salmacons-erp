@@ -42,7 +42,27 @@ export type ItemConApu = ItemObra & {
 const INCLUDE_VERSION_COMPLETA = {
   rubros: {
     orderBy: { orden: 'asc' as const },
-    include: { items: { orderBy: { codigo: 'asc' as const } } },
+    include: {
+      items: {
+        orderBy: { codigo: 'asc' as const },
+        include: {
+          composicionesApu: {
+            include: {
+              insumo: {
+                select: {
+                  id: true,
+                  codigo: true,
+                  descripcion: true,
+                  tipo: true,
+                  unidad: true,
+                  precioBase: true,
+                },
+              },
+            },
+          },
+        },
+      },
+    },
   },
 };
 
