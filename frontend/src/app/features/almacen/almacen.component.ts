@@ -1,6 +1,6 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SalmateconsApiService } from '../../core/services/salmatecons-api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { OutboxService } from '../../core/services/outbox.service';
@@ -16,7 +16,7 @@ import {
 @Component({
   selector: 'app-almacen',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule],
   templateUrl: './almacen.component.html',
   styleUrl: './almacen.component.scss',
 })
@@ -29,6 +29,7 @@ export class AlmacenComponent implements OnInit {
 
   tab: 'KARDEX' | 'PLAN_VS_REAL' = 'KARDEX';
   proyectoId = '';
+  busquedaMaterial = '';
   kardex: KardexItemView[] = [];
   comparativo: ComparativoMaterial[] = [];
   insumos: InsumoDto[] = [];
@@ -65,6 +66,22 @@ export class AlmacenComponent implements OnInit {
 
   get alertasRopCount(): number {
     return this.kardex.filter((k) => k.alertaRop).length;
+  }
+
+  get filteredKardex(): KardexItemView[] {
+    const q = this.busquedaMaterial.trim().toLowerCase();
+    if (!q) return this.kardex;
+    return this.kardex.filter(
+      (k) => k.codigo.toLowerCase().includes(q) || k.descripcion.toLowerCase().includes(q),
+    );
+  }
+
+  get filteredComparativo(): ComparativoMaterial[] {
+    const q = this.busquedaMaterial.trim().toLowerCase();
+    if (!q) return this.comparativo;
+    return this.comparativo.filter(
+      (c) => c.codigo.toLowerCase().includes(q) || c.descripcion.toLowerCase().includes(q),
+    );
   }
 
   get valorInventario(): number {

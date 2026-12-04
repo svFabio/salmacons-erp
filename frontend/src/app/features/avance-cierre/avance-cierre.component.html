@@ -13,6 +13,12 @@
     </div>
   </div>
 
+  @if (!proyectoId) {
+    <div class="banner banner-info">
+      No hay ninguna obra seleccionada. Cree o seleccione una obra en <strong>Proyectos</strong> para registrar avances y cierre.
+    </div>
+  }
+
   @if (tab === 'AVANCE') {
     <div class="card panel">
       <div class="panel-hdr"><strong>Registro de Medición Física en Campo</strong></div>

@@ -19,6 +19,7 @@ export class GerenciaComponent implements OnInit {
 
   obras: ResumenObraMultiProyecto[] = [];
   selectedObra: ResumenObraMultiProyecto | null = null;
+  busquedaObra = '';
   incluirHistoricas = false;
   showPortalModal = false;
   diasVigencia = 30;
@@ -34,6 +35,12 @@ export class GerenciaComponent implements OnInit {
 
   get totalContratosRojo(): number {
     return this.obras.reduce((acc, o) => acc + o.contratosEnRojo, 0);
+  }
+
+  get filteredObras(): ResumenObraMultiProyecto[] {
+    const q = this.busquedaObra.trim().toLowerCase();
+    if (!q) return this.obras;
+    return this.obras.filter((o) => o.nombre.toLowerCase().includes(q));
   }
 
   cargar(): void {

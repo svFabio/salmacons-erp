@@ -37,9 +37,17 @@
     </div>
   </div>
 
-  <div class="tabs">
-    <button type="button" class="tab" [class.active]="tab === 'KARDEX'" (click)="tab = 'KARDEX'">Kardex Valorizado</button>
-    <button type="button" class="tab" [class.active]="tab === 'PLAN_VS_REAL'" (click)="tab = 'PLAN_VS_REAL'">Planificado vs Real</button>
+  <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+    <div class="tabs">
+      <button type="button" class="tab" [class.active]="tab === 'KARDEX'" (click)="tab = 'KARDEX'">Kardex Valorizado</button>
+      <button type="button" class="tab" [class.active]="tab === 'PLAN_VS_REAL'" (click)="tab = 'PLAN_VS_REAL'">Planificado vs Real</button>
+    </div>
+    <input
+      class="field-input"
+      style="width: 240px; padding: 6px 10px; font-size: 12.5px;"
+      [(ngModel)]="busquedaMaterial"
+      placeholder="Buscar material o código..."
+    />
   </div>
 
   @if (tab === 'KARDEX') {
@@ -56,7 +64,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (k of kardex; track k.kardexId) {
+          @for (k of filteredKardex; track k.kardexId) {
             <tr>
               <td><code>{{ k.codigo }}</code></td>
               <td>{{ k.descripcion }} ({{ k.unidad }})</td>
@@ -88,7 +96,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (c of comparativo; track c.insumoId) {
+          @for (c of filteredComparativo; track c.insumoId) {
             <tr>
               <td>{{ c.codigo }} · {{ c.descripcion }}</td>
               <td class="tabular">{{ c.teoricoApu | number:'1.2-2' }} {{ c.unidad }}</td>

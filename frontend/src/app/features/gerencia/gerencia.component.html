@@ -34,6 +34,14 @@
 
   <div class="split-2">
     <section class="card">
+      <div style="padding: 10px 12px; border-bottom: 1px solid var(--c-border);">
+        <input
+          class="field-input"
+          style="padding: 6px 10px; font-size: 12.5px;"
+          [(ngModel)]="busquedaObra"
+          placeholder="Buscar obra en cartera..."
+        />
+      </div>
       <table class="salma-table">
         <thead>
           <tr>
@@ -45,8 +53,12 @@
           </tr>
         </thead>
         <tbody>
-          @for (o of obras; track o.id) {
-            <tr (click)="selectedObra = o" style="cursor: pointer;">
+          @for (o of filteredObras; track o.id) {
+            <tr
+              (click)="selectedObra = o"
+              [style.background]="selectedObra?.id === o.id ? '#F4F4F5' : 'transparent'"
+              style="cursor: pointer;"
+            >
               <td>
                 <strong>{{ o.nombre }}</strong>
                 <div class="sub-sm">{{ o.estado }}</div>

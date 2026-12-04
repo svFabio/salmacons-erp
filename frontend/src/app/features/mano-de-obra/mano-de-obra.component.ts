@@ -30,6 +30,7 @@ export class ManoDeObraComponent implements OnInit {
 
   tab: 'ASISTENCIA' | 'PLANILLA' | 'DESTAJO' = 'ASISTENCIA';
   proyectoId = '';
+  busquedaTrabajador = '';
   fechaAsistencia = new Date().toISOString().slice(0, 10);
   trabajadores: TrabajadorDto[] = [];
   asistencias: Record<string, number> = {};
@@ -73,6 +74,17 @@ export class ManoDeObraComponent implements OnInit {
   get isGerencial(): boolean {
     const r = this.auth.getCurrentRole();
     return r === 'ADMIN' || r === 'GERENTE';
+  }
+
+  get filteredTrabajadores(): TrabajadorDto[] {
+    const q = this.busquedaTrabajador.trim().toLowerCase();
+    if (!q) return this.trabajadores;
+    return this.trabajadores.filter(
+      (t) =>
+        t.nombreCompleto.toLowerCase().includes(q) ||
+        t.ci.toLowerCase().includes(q) ||
+        t.categoria.toLowerCase().includes(q),
+    );
   }
 
   ngOnInit(): void {

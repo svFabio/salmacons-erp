@@ -25,6 +25,8 @@ export class CronogramaComponent implements OnInit {
 
   proyectoId = '';
   vista: 'GANTT' | 'AON' = 'GANTT';
+  busquedaActividad = '';
+  soloCriticas = false;
   cronograma: CronogramaResumen = { duracionTotal: 0, actividades: [], precedencias: [] };
   showActividadModal = false;
   showPrecedenciaModal = false;
@@ -53,6 +55,15 @@ export class CronogramaComponent implements OnInit {
 
   get criticasCount(): number {
     return this.cronograma.actividades.filter((a) => a.esCritica).length;
+  }
+
+  get filteredActividades(): ActividadCpmDto[] {
+    const q = this.busquedaActividad.trim().toLowerCase();
+    return this.cronograma.actividades.filter((a) => {
+      if (this.soloCriticas && !a.esCritica) return false;
+      if (!q) return true;
+      return a.nombre.toLowerCase().includes(q);
+    });
   }
 
   get maxDia(): number {

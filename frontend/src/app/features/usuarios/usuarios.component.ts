@@ -1,6 +1,6 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SalmateconsApiService } from '../../core/services/salmatecons-api.service';
 import { ToastService } from '../../core/services/toast.service';
 import { User, UserRole } from '../../core/models/user.model';
@@ -9,7 +9,7 @@ import { ProyectoResumen } from '../../core/models/salmatecons.models';
 @Component({
   selector: 'app-usuarios',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule],
   templateUrl: './usuarios.component.html',
   styleUrl: './usuarios.component.scss',
 })
@@ -21,6 +21,8 @@ export class UsuariosComponent implements OnInit {
   usuarios: User[] = [];
   proyectos: ProyectoResumen[] = [];
   selectedProjectIds: string[] = [];
+  busquedaUsuario = '';
+  filtroRol: UserRole | 'TODOS' = 'TODOS';
   showModal = false;
   saving = false;
   errorRls = '';
@@ -44,6 +46,16 @@ export class UsuariosComponent implements OnInit {
       error: () => {
         // Sin obras disponibles
       },
+    });
+  }
+
+  get filteredUsuarios(): User[] {
+    const q = this.busquedaUsuario.trim().toLowerCase();
+    return this.usuarios.filter((u) => {
+      const matchRol = this.filtroRol === 'TODOS' || u.rol === this.filtroRol;
+      if (!matchRol) return false;
+      if (!q) return true;
+      return u.nombreCompleto.toLowerCase().includes(q) || u.email.toLowerCase().includes(q);
     });
   }
 

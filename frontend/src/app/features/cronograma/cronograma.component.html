@@ -39,6 +39,18 @@
   </div>
 
   @if (vista === 'GANTT') {
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+      <input
+        class="field-input"
+        style="width: 240px; padding: 6px 10px; font-size: 12.5px;"
+        [(ngModel)]="busquedaActividad"
+        placeholder="Buscar actividad..."
+      />
+      <label class="inline-check">
+        <input type="checkbox" [(ngModel)]="soloCriticas" />
+        <span>Mostrar solo Ruta Crítica</span>
+      </label>
+    </div>
     <div class="card">
       <table class="salma-table">
         <thead>
@@ -51,7 +63,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (act of cronograma.actividades; track act.id) {
+          @for (act of filteredActividades; track act.id) {
             <tr>
               <td>
                 <strong>{{ act.nombre }}</strong>
